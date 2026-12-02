@@ -1,0 +1,9 @@
+[mcp_servers.deveco-mcp]
+type = "stdio"
+command = "devecocli"
+args = [ "serve", "mcp" ]
+enabled = true
+
+[mcp_servers.deveco-mcp.env]
+PROJECT_PATH = "D:\\huawei\\ArkMall"
+DEVECO_PATH = "D:\\huawei\\DevEco Studio"
