@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<meta name="dsh-states" content="default:分类列表, error:加载失败">
+<title>E · 赭橙柔光 分类</title>
+<link rel="stylesheet" href="style-e.css">
+</head>
+<body>
+<div class="app">
+  <div class="status">
+    <span class="status-time">9:41</span>
+    <span class="status-right" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v2H1zM5 6h2v4H5zM9 4h2v6H9zM13 1.5h2V10h-2z" fill="currentColor"/></svg>
+      <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 10.4 9.9 7.8a3.4 3.4 0 0 0-4.8 0zM12.1 5.6a6.4 6.4 0 0 0-9.2 0L1.6 4.2a8.4 8.4 0 0 1 11.8 0z" fill="currentColor"/></svg>
+      <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="19" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-opacity=".35"/><rect x="2.1" y="2.1" width="14.2" height="6.8" rx="1.4" fill="currentColor"/><path d="M21.3 3.6v3.8a2.2 2.2 0 0 0 0-3.8z" fill="currentColor" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <header class="cat-head">
+    <div>
+      <p class="cat-kicker">CATEGORIES</p>
+      <h1>分类</h1>
+    </div>
+    <button class="icon-btn" aria-label="搜索"><svg class="i"><use href="icons.svg#search"/></svg></button>
+  </header>
+
+  <a class="searchbar" href="category-e.html">
+    <svg class="i lead"><use href="icons.svg#search"/></svg>
+    <span>在服饰鞋包中搜索</span>
+    <span class="scana" aria-hidden="true"><svg class="i"><use href="icons.svg#scan"/></svg></span>
+  </a>
+
+  <div class="cat-body">
+    <nav class="rail" aria-label="商品分类">
+      <a href="category-e.html">家居生活</a>
+      <a href="category-e.html">美妆个护</a>
+      <a href="category-e.html" aria-current="true">服饰鞋包</a>
+      <a href="category-e.html">食品生鲜</a>
+      <a href="category-e.html">数码家电</a>
+      <a href="category-e.html">运动户外</a>
+      <a href="category-e.html">母婴玩具</a>
+      <a href="category-e.html">图书文具</a>
+      <a href="category-e.html">汽车用品</a>
+      <a href="category-e.html">全部分类</a>
+    </nav>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>服饰鞋包</h2>
+        <span>246 件</span>
+      </div>
+
+      <div class="subchips" aria-label="子分类">
+        <a class="subchip" href="category-e.html" aria-current="true">全部</a>
+        <a class="subchip" href="category-e.html">针织</a>
+        <a class="subchip" href="category-e.html">外套</a>
+        <a class="subchip" href="category-e.html">包袋</a>
+        <a class="subchip" href="category-e.html">配饰</a>
+      </div>
+
+      <div class="error-state" aria-label="加载失败">
+        <svg class="error-art" viewBox="0 0 200 150" aria-hidden="true">
+          <circle class="e-bg" cx="100" cy="74" r="68"/>
+          <rect class="e-frame" x="44" y="26" width="112" height="90" rx="12"/>
+          <circle class="e-line" cx="74" cy="54" r="7"/>
+          <path class="e-line" d="M52 104l26-26 18 18 14-12 34 26"/>
+          <path class="e-slash" d="M36 122 162 20"/>
+          <circle class="e-badge" cx="150" cy="30" r="16"/>
+          <path class="e-bang" d="M150 22v9"/>
+          <circle class="e-dot" cx="150" cy="38" r="1.9"/>
+        </svg>
+        <h3>商品加载失败</h3>
+        <p>网络好像不太稳<br>检查后点下面重试</p>
+        <button class="retry"><svg class="i"><use href="icons.svg#refresh"/></svg>刷新重试</button>
+      </div>
+
+      <div class="pgrid">
+        <article class="pcard">
+          <a class="pcard-media" href="detail-e.html">
+            <img src="assets/ai-photo-fashion-02.jpg" alt="木桌上叠好的针织衫">
+            <span class="ptag">9 折</span>
+          </a>
+          <h3>折叠羊绒针织衫</h3>
+          <p class="pcard-meta">4.9 分 · 6,208 人已购</p>
+          <div class="pcard-row">
+            <span class="price"><i>¥</i>689</span>
+            <button class="add" aria-label="加入购物车"><span class="add-in"><svg class="i"><use href="icons.svg#plus"/></svg></span></button>
+          </div>
+        </article>
+
+        <article class="pcard">
+          <a class="pcard-media" href="detail-e.html">
+            <img src="assets/ai-photo-fashion-03.jpg" alt="穿长大衣走在街头的人">
+          </a>
+          <h3>山系长款大衣</h3>
+          <p class="pcard-meta">4.8 分 · 7,862 人已购</p>
+          <div class="pcard-row">
+            <span class="price"><i>¥</i>1,099</span>
+            <button class="add" aria-label="加入购物车"><span class="add-in"><svg class="i"><use href="icons.svg#plus"/></svg></span></button>
+          </div>
+        </article>
+
+        <article class="pcard">
+          <a class="pcard-media" href="detail-e.html">
+            <img src="assets/ai-photo-fashion-06.jpg" alt="木椅上的植鞣皮手提包">
+            <span class="ptag">新品</span>
+          </a>
+          <h3>植鞣皮手提包</h3>
+          <p class="pcard-meta">4.9 分 · 9,240 人已购</p>
+          <div class="pcard-row">
+            <span class="price"><i>¥</i>899</span>
+            <button class="add" aria-label="加入购物车"><span class="add-in"><svg class="i"><use href="icons.svg#plus"/></svg></span></button>
+          </div>
+        </article>
+
+        <article class="pcard">
+          <a class="pcard-media" href="detail-e.html">
+            <img src="assets/ai-photo-fashion-05.jpg" alt="纯色背景前的针织穿搭">
+          </a>
+          <h3>基础针织套装</h3>
+          <p class="pcard-meta">4.7 分 · 3,118 人已购</p>
+          <div class="pcard-row">
+            <span class="price"><i>¥</i>459</span>
+            <button class="add" aria-label="加入购物车"><span class="add-in"><svg class="i"><use href="icons.svg#plus"/></svg></span></button>
+          </div>
+        </article>
+
+        <article class="pcard">
+          <a class="pcard-media" href="detail-e.html">
+            <img src="assets/ai-photo-fashion-08.jpg" alt="手腕上的极简钢带腕表">
+          </a>
+          <h3>极简钢带腕表</h3>
+          <p class="pcard-meta">4.9 分 · 3,410 人已购</p>
+          <div class="pcard-row">
+            <span class="price"><i>¥</i>1,280</span>
+            <button class="add" aria-label="加入购物车"><span class="add-in"><svg class="i"><use href="icons.svg#plus"/></svg></span></button>
+          </div>
+        </article>
+
+        <article class="pcard">
+          <a class="pcard-media" href="detail-e.html">
+            <img src="assets/ai-photo-fashion-07.jpg" alt="牛仔布与缝线的微距细节">
+          </a>
+          <h3>水洗直筒牛仔裤</h3>
+          <p class="pcard-meta">4.6 分 · 1.2 万+ 已售</p>
+          <div class="pcard-row">
+            <span class="price"><i>¥</i>329</span>
+            <button class="add" aria-label="加入购物车"><span class="add-in"><svg class="i"><use href="icons.svg#plus"/></svg></span></button>
+          </div>
+        </article>
+      </div>
+
+      <a class="loadmore" href="category-e.html">
+        <svg class="i"><use href="icons.svg#refresh"/></svg>
+        加载更多（已显示 6 / 246）
+      </a>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="主导航">
+    <a href="home-e.html"><svg class="i"><use href="icons.svg#home"/></svg>首页</a>
+    <a href="category-e.html" aria-current="true"><svg class="i"><use href="icons.svg#grid"/></svg>分类</a>
+    <a href="cart-e.html"><svg class="i"><use href="icons.svg#cart"/></svg>购物车<span class="dot">3</span></a>
+    <a href="profile-e.html"><svg class="i"><use href="icons.svg#user"/></svg>我的</a>
+  </nav>
+</div>
+<script src="theme.js"></script>
+</body>
+</html>
