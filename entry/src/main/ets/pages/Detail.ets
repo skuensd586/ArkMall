@@ -218,31 +218,6 @@ struct Detail {
 
             Row({ space: 8 }) {
               this.iconButton($r('sys.symbol.heart'), '收藏')
-
-              Stack({ alignContent: Alignment.TopEnd }) {
-                Row() {
-                  this.iconButton($r('sys.symbol.bag'), '购物车')
-                }
-                .onClick(() => {
-                  this.openCart();
-                })
-
-                if (this.cartTotalCount > 0) {
-                  Text(this.cartTotalCount.toString())
-                    .width(17)
-                    .height(17)
-                    .fontSize(10)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(this.theme().onBrand)
-                    .textAlign(TextAlign.Center)
-                    .lineHeight(13)
-                    .backgroundColor(this.theme().brandDeep)
-                    .borderWidth(1.5)
-                    .borderColor(this.theme().pageBackground)
-                    .borderRadius(9)
-                    .offset({ x: 4, y: -4 })
-                }
-              }
             }
           }
           .width('100%')

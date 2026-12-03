@@ -31,7 +31,7 @@ struct Index {
   }
 
   @Builder
-  private tabBuilder(index: number, title: string, icon: Resource, badge: string) {
+  private tabBuilder(index: number, title: string, icon: Resource) {
     Row() {
       Column({ space: 2 }) {
         Stack({ alignContent: Alignment.TopEnd }) {
@@ -39,9 +39,9 @@ struct Index {
             .fontSize(22)
             .fontColor([this.currentIndex === index ? this.theme().brandDeep : this.theme().muted])
 
-          if (badge.length > 0) {
-            Text(badge)
-              .width(16)
+          if (index === 2 && this.cartTotalCount > 0) {
+            Text(this.cartTotalCount.toString())
+              .width(this.cartTotalCount > 99 ? 24 : (this.cartTotalCount > 9 ? 20 : 16))
               .height(16)
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
@@ -84,27 +84,22 @@ struct Index {
       TabContent() {
         HomePage()
       }
-      .tabBar(this.tabBuilder(0, '首页', $r('sys.symbol.house'), ''))
+      .tabBar(this.tabBuilder(0, '首页', $r('sys.symbol.house')))
 
       TabContent() {
         CategoryPage()
       }
-      .tabBar(this.tabBuilder(1, '分类', $r('sys.symbol.grid'), ''))
+      .tabBar(this.tabBuilder(1, '分类', $r('sys.symbol.grid')))
 
       TabContent() {
         CartPage()
       }
-      .tabBar(this.tabBuilder(
-        2,
-        '购物车',
-        $r('sys.symbol.cart'),
-        this.cartTotalCount > 0 ? this.cartTotalCount.toString() : ''
-      ))
+      .tabBar(this.tabBuilder(2, '购物车', $r('sys.symbol.cart')))
 
       TabContent() {
         ProfilePage()
       }
-      .tabBar(this.tabBuilder(3, '我的', $r('sys.symbol.person'), ''))
+      .tabBar(this.tabBuilder(3, '我的', $r('sys.symbol.person')))
     }
     .barMode(BarMode.Fixed)
     .barHeight(68)
