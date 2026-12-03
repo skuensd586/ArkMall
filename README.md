@@ -42,6 +42,8 @@ ArkMall 是一款基于 HarmonyOS NEXT、ArkTS 与 ArkUI 开发的原生商城�
 ArkMall/
 ├─ AppScope/                         # 应用级配置与图标资源
 ├─ design/                           # UI 规范、HTML 设计稿与高保真截图
+├─ docs/                             # 存放项目设计、开发及测试相关文档
+│  └─ interaction/                   # 交互设计方案与 Mermaid 流程说明
 ├─ entry/
 │  └─ src/main/
 │     ├─ ets/
@@ -64,6 +66,7 @@ ArkMall/
 - `components/`：存放跨页面复用的 ArkUI 组件，目前以 `GoodsCard` 商品卡片为主。
 - `viewmodel/`：定义产品模型、Mock 数据源、购物车状态、用户资料状态和持久化入口。
 - `common/`：统一维护双主题颜色 Token、字体注册与设计系统常量。
+- `docs/`：存放项目设计、开发及测试相关文档；当前包含 `interaction/` 子目录，用于 ArkMall 交互设计方案及 Mermaid 流程图。
 
 ## 如何运行
 
