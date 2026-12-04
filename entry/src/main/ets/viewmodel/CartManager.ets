@@ -40,16 +40,20 @@ export class CartManager {
     return items === undefined ? [] : items;
   }
 
-  public static addProduct(product: Product, quantity: number = 1): void {
+  public static addProduct(product: Product, quantity: number = 1): boolean {
     const safeQuantity: number = Math.max(1, Math.min(100, Math.floor(quantity)));
     const current: CartItem[] = CartManager.getItems();
     const existingIndex: number = CartManager.findItemIndex(current, product.id);
     const next: CartItem[] = [];
 
+    if (existingIndex >= 0 && current[existingIndex].quantity + safeQuantity > 100) {
+      return false;
+    }
+
     for (let index: number = 0; index < current.length; index++) {
       const item: CartItem = current[index];
       if (index === existingIndex) {
-        next.push(CartManager.copyItem(item, Math.min(100, item.quantity + safeQuantity), item.selected));
+        next.push(CartManager.copyItem(item, item.quantity + safeQuantity, item.selected));
       } else {
         next.push(CartManager.copyItem(item, item.quantity, item.selected));
       }
@@ -61,7 +65,7 @@ export class CartManager {
         title: product.title,
         price: product.price,
         image: product.image,
-        spec: '默认规格',
+        spec: CartManager.defaultSpec(product),
         shop: 'ARKMALL 自营',
         quantity: safeQuantity,
         selected: true
@@ -69,6 +73,7 @@ export class CartManager {
     }
 
     CartManager.commit(next);
+    return true;
   }
 
   public static removeProduct(productId: string): void {
@@ -201,6 +206,32 @@ export class CartManager {
       }
     }
     return undefined;
+  }
+
+  private static defaultSpec(product: Product): string {
+    switch (product.id) {
+      case 'p001':
+        return '8kg · 黑色';
+      case 'p002':
+        return '焦糖棕 · 中号';
+      case 'p003':
+        return '银色 · 40mm';
+      case 'p004':
+        return '暖白 · 含 5W 灯泡';
+      case 'p005':
+      case 'p007':
+        return '1.8m 床 · 燕麦色';
+      case 'p006':
+        return '白色 · 手冲壶套装';
+      case 'p008':
+        return '30ml · 琥珀色';
+      case 'p009':
+        return '米白 · M 码';
+      case 'p010':
+        return '燕麦色 · 均码';
+      default:
+        return product.subcategory.length > 0 ? product.subcategory : '默认规格';
+    }
   }
 
   private static findItemIndex(items: CartItem[], productId: string): number {

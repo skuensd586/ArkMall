@@ -17,6 +17,12 @@ export interface ThemeColors {
   sand: string;
   edge: string;
   track: string;
+  grip: string;
+  dot: string;
+  check: string;
+  placeholder: string;
+  textWarm: string;
+  rankNumber: string;
   disabled: string;
   shadow: string;
 }
@@ -40,12 +46,18 @@ export const LightTheme: ThemeColors = {
   sand: '#F2E3D2',
   edge: '#EFD3BC',
   track: '#EFE3D6',
+  grip: '#E2D3C3',
+  dot: '#DCCBBB',
+  check: '#D8C7B6',
+  placeholder: '#B8A492',
+  textWarm: '#6E4A32',
+  rankNumber: '#A8805E',
   disabled: '#C7B3A0',
   shadow: '#1A4A2D1A'
 };
 
 export const DarkTheme: ThemeColors = {
-  pageBackground: '#121212',
+  pageBackground: '#0B0B0C',
   surface: '#17171A',
   tabBar: '#101013',
   sunken: '#1C1C20',
@@ -63,6 +75,12 @@ export const DarkTheme: ThemeColors = {
   sand: '#191A16',
   edge: '#3B422B',
   track: '#2A2A30',
+  grip: '#3A3A42',
+  dot: '#3C3F31',
+  check: '#4A4C40',
+  placeholder: '#6B6E60',
+  textWarm: '#C4C2AE',
+  rankNumber: '#7E8066',
   disabled: '#565949',
   shadow: '#66000000'
 };

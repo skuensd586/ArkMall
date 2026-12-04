@@ -3,6 +3,13 @@
     "pages/Index",
     "pages/Settings",
     "pages/Detail",
-    "pages/ProfileEdit"
+    "pages/ProfileEdit",
+    "pages/Favorites",
+    "pages/History",
+    "pages/ConfirmOrder",
+    "pages/Pay",
+    "pages/Paid",
+    "pages/Orders",
+    "pages/OrderDetail"
   ]
 }

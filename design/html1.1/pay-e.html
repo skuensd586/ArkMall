@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<meta name="dsh-states" content="default:已选支付方式, none:未选支付方式">
+<title>E · 赭橙柔光 模拟支付</title>
+<link rel="stylesheet" href="style-e.css">
+</head>
+<body>
+<div class="app pay-app">
+  <div class="status">
+    <span class="status-time">9:41</span>
+    <span class="status-right" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v2H1zM5 6h2v4H5zM9 4h2v6H9zM13 1.5h2V10h-2z" fill="currentColor"/></svg>
+      <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 10.4 9.9 7.8a3.4 3.4 0 0 0-4.8 0zM12.1 5.6a6.4 6.4 0 0 0-9.2 0L1.6 4.2a8.4 8.4 0 0 1 11.8 0z" fill="currentColor"/></svg>
+      <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="19" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-opacity=".35"/><rect x="2.1" y="2.1" width="14.2" height="6.8" rx="1.4" fill="currentColor"/><path d="M21.3 3.6v3.8a2.2 2.2 0 0 0 0-3.8z" fill="currentColor" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <div class="subnav">
+    <a class="icon-btn" href="confirm-order-e.html" aria-label="返回确认订单"><svg class="i"><use href="icons.svg#chevron-left"/></svg></a>
+  </div>
+
+  <header class="page-head">
+    <div>
+      <p class="page-kicker">PAYMENT</p>
+      <h1>收银台</h1>
+    </div>
+  </header>
+
+  <section class="pay-amt">
+    <p>待支付</p>
+    <b><i>¥</i>667</b>
+    <span>订单号 ARK20261204012 · 请在 30 分钟内完成支付</span>
+  </section>
+
+  <div class="pm-list" role="radiogroup" aria-label="支付方式">
+    <button class="pm" role="radio" aria-checked="true">
+      <span class="pm-mark" aria-hidden="true">支</span>
+      <span class="pm-main"><b>支付宝</b><span>模拟支付 · 无真实扣款</span></span>
+      <span class="pm-radio" aria-hidden="true"></span>
+    </button>
+    <button class="pm" role="radio" aria-checked="false">
+      <span class="pm-mark" aria-hidden="true">微</span>
+      <span class="pm-main"><b>微信支付</b><span>模拟支付 · 无真实扣款</span></span>
+      <span class="pm-radio" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <p class="pay-hint">请先选择一种支付方式，再点击「确认支付」</p>
+
+  <p class="set-foot">本页为课程项目的本地模拟支付，不接入真实账户与支付接口。</p>
+
+  <div class="paybar">
+    <div class="paybar-total">
+      <p>需支付</p>
+      <b><i>¥</i>667</b>
+    </div>
+    <a class="pbtn" href="paid-e.html">确认支付</a>
+  </div>
+</div>
+<script src="theme.js"></script>
+</body>
+</html>

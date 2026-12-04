@@ -1,6 +1,8 @@
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
+import { BrowseHistoryManager } from '../viewmodel/BrowseHistoryManager';
 import { CartManager } from '../viewmodel/CartManager';
+import { FavoriteManager } from '../viewmodel/FavoriteManager';
 import { MOCK_PRODUCTS } from '../viewmodel/MockData';
 import { Product } from '../viewmodel/Product';
 
@@ -15,9 +17,11 @@ struct Detail {
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
   @StorageLink('cartTotalCount') cartTotalCount: number = 0;
   @StorageLink('cartRevision') @Watch('onCartRevisionChanged') cartRevision: number = 0;
+  @StorageLink('favoriteRevision') @Watch('onFavoriteRevisionChanged') favoriteRevision: number = 0;
   @State product: Product = MOCK_PRODUCTS[4];
   @State quantity: number = 1;
   @State addedToCart: boolean = false;
+  @State isFavorite: boolean = false;
   @State sourceTab: string = 'home';
 
   private theme(): ThemeColors {
@@ -34,10 +38,16 @@ struct Detail {
       }
     }
     this.syncAddedState();
+    this.syncFavoriteState();
+    BrowseHistoryManager.record(this.product.id);
   }
 
   onCartRevisionChanged(): void {
     this.syncAddedState();
+  }
+
+  onFavoriteRevisionChanged(): void {
+    this.syncFavoriteState();
   }
 
   private syncAddedState(): void {
@@ -51,6 +61,10 @@ struct Detail {
       }
     }
     this.addedToCart = found;
+  }
+
+  private syncFavoriteState(): void {
+    this.isFavorite = FavoriteManager.isFavorite(this.product.id);
   }
 
   private findProduct(productId: string): Product | undefined {
@@ -82,25 +96,52 @@ struct Detail {
   }
 
   private changeQuantity(delta: number): void {
-    this.quantity = Math.max(1, Math.min(100, this.quantity + delta));
+    const next: number = this.quantity + delta;
+    if (next > 100) {
+      this.showToast('单件最多购买 100 件');
+      return;
+    }
+    if (next < 1) {
+      this.showToast('购买数量最少为 1 件');
+      return;
+    }
+    this.quantity = next;
   }
 
   private goBack(): void {
-    AppStorage.setOrCreate<number>('mainTabIndex', this.sourceTab === 'category' ? 1 : 0);
+    if (this.sourceTab === 'home') {
+      AppStorage.setOrCreate<number>('mainTabIndex', 0);
+    } else if (this.sourceTab === 'category') {
+      AppStorage.setOrCreate<number>('mainTabIndex', 1);
+    } else if (this.sourceTab === 'cart') {
+      AppStorage.setOrCreate<number>('mainTabIndex', 2);
+    }
     this.getUIContext().getRouter().back();
   }
 
   private openCart(): void {
     AppStorage.setOrCreate<number>('mainTabIndex', 2);
-    this.getUIContext().getRouter().back();
+    this.getUIContext().getRouter().back({ url: 'pages/Index' });
   }
 
   private addToCart(): void {
-    CartManager.addProduct(this.product, this.quantity);
-    this.addedToCart = true;
+    const added: boolean = CartManager.addProduct(this.product, this.quantity);
+    if (added) {
+      this.addedToCart = true;
+    }
+    this.showToast(added ? '添加成功' : '该商品最多加入 100 件');
+  }
+
+  private toggleFavorite(): void {
+    const added: boolean = FavoriteManager.toggle(this.product.id);
+    this.isFavorite = added;
+    this.showToast(added ? '已收藏' : '已取消收藏');
+  }
+
+  private showToast(message: string): void {
     try {
       this.getUIContext().getPromptAction().showToast({
-        message: '添加成功'
+        message: message
       });
     } catch (error) {
       console.error(`Failed to show toast: ${JSON.stringify(error)}`);
@@ -108,18 +149,18 @@ struct Detail {
   }
 
   @Builder
-  private iconButton(icon: Resource, label: string) {
+  private iconButton(icon: Resource, label: string, selected: boolean = false) {
     Row() {
       SymbolGlyph(icon)
         .fontSize(22)
-        .fontColor([this.theme().ink])
+        .fontColor([selected ? '#D93B32' : this.theme().ink])
     }
     .width(44)
     .height(44)
     .justifyContent(FlexAlign.Center)
-    .backgroundColor(this.theme().surface)
+    .backgroundColor(selected ? '#FFF2F0' : this.theme().surface)
     .borderWidth(1)
-    .borderColor(this.theme().line)
+    .borderColor(selected ? '#D93B32' : this.theme().line)
     .borderRadius(12)
     .accessibilityText(label)
   }
@@ -217,7 +258,22 @@ struct Detail {
             Blank()
 
             Row({ space: 8 }) {
-              this.iconButton($r('sys.symbol.heart'), '收藏')
+              Row() {
+                SymbolGlyph(this.isFavorite ? $r('sys.symbol.heart_fill') : $r('sys.symbol.heart'))
+                  .fontSize(22)
+                  .fontColor([this.isFavorite ? '#D93B32' : this.theme().ink])
+              }
+              .width(44)
+              .height(44)
+              .justifyContent(FlexAlign.Center)
+              .backgroundColor(this.isFavorite ? '#FFF2F0' : this.theme().surface)
+              .borderWidth(1)
+              .borderColor(this.isFavorite ? '#D93B32' : this.theme().line)
+              .borderRadius(12)
+              .accessibilityText('收藏')
+              .onClick(() => {
+                this.toggleFavorite();
+              })
             }
           }
           .width('100%')
@@ -323,7 +379,7 @@ struct Detail {
                   .fontSize(13)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().ink)
-                Text('最少 1 件，每单限购 100 件')
+                Text('单件限购 100 件')
                   .fontSize(11)
                   .fontColor(this.theme().muted)
               }

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<meta name="dsh-states" content="default:历史列表, empty:空历史">
+<title>E · 赭橙柔光 浏览历史</title>
+<link rel="stylesheet" href="style-e.css">
+</head>
+<body>
+<div class="app">
+  <div class="status">
+    <span class="status-time">9:41</span>
+    <span class="status-right" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v2H1zM5 6h2v4H5zM9 4h2v6H9zM13 1.5h2V10h-2z" fill="currentColor"/></svg>
+      <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 10.4 9.9 7.8a3.4 3.4 0 0 0-4.8 0zM12.1 5.6a6.4 6.4 0 0 0-9.2 0L1.6 4.2a8.4 8.4 0 0 1 11.8 0z" fill="currentColor"/></svg>
+      <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="19" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-opacity=".35"/><rect x="2.1" y="2.1" width="14.2" height="6.8" rx="1.4" fill="currentColor"/><path d="M21.3 3.6v3.8a2.2 2.2 0 0 0 0-3.8z" fill="currentColor" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <div class="subnav">
+    <a class="icon-btn" href="profile-e.html" aria-label="返回"><svg class="i"><use href="icons.svg#chevron-left"/></svg></a>
+  </div>
+
+  <header class="page-head">
+    <div>
+      <p class="page-kicker">HISTORY</p>
+      <h1>浏览历史</h1>
+    </div>
+    <span class="page-action">36 件</span>
+  </header>
+
+  <p class="date-sep">今天</p>
+  <section class="hcard">
+    <a class="hli" href="detail-e.html">
+      <img src="assets/ai-photo-fashion-03.jpg" alt="穿长大衣走在街头的人">
+      <div class="hli-main">
+        <h3>山系长款大衣</h3>
+        <p>服饰 · 4.8 分</p>
+      </div>
+      <div class="hli-side"><b>¥1,099</b><span>2 小时前</span></div>
+    </a>
+    <a class="hli" href="detail-e.html">
+      <img src="assets/ai-photo-fitness-07.jpg" alt="健身房地板上的壶铃与毛巾">
+      <div class="hli-main">
+        <h3>铸铁壶铃 8kg</h3>
+        <p>运动 · 4.6 分</p>
+      </div>
+      <div class="hli-side"><b>¥219</b><span>5 小时前</span></div>
+    </a>
+  </section>
+
+  <p class="date-sep">昨天</p>
+  <section class="hcard">
+    <a class="hli" href="detail-e.html">
+      <img src="assets/ai-photo-fashion-08.jpg" alt="手腕上的极简钢带腕表">
+      <div class="hli-main">
+        <h3>极简钢带腕表</h3>
+        <p>配饰 · 4.9 分</p>
+      </div>
+      <div class="hli-side"><b>¥1,280</b><span>昨天 21:40</span></div>
+    </a>
+    <a class="hli" href="detail-e.html">
+      <img src="assets/ai-photo-fashion-05.jpg" alt="纯色背景前的针织穿搭">
+      <div class="hli-main">
+        <h3>基础针织套装</h3>
+        <p>服饰 · 4.7 分</p>
+      </div>
+      <div class="hli-side"><b>¥459</b><span>昨天 18:12</span></div>
+    </a>
+    <a class="hli" href="detail-e.html">
+      <img src="assets/ai-photo-hotel-08.jpg" alt="床头柜上的台灯、书和陶杯">
+      <div class="hli-main">
+        <h3>陶杯与晨读灯</h3>
+        <p>家居 · 4.7 分</p>
+      </div>
+      <div class="hli-side"><b>¥168</b><span>昨天 09:05</span></div>
+    </a>
+  </section>
+
+  <div class="empty-block">
+    <svg class="empty-art" viewBox="0 0 220 170" aria-hidden="true">
+      <circle class="a-bg" cx="110" cy="86" r="74"/>
+      <ellipse class="a-shadow" cx="112" cy="152" rx="62" ry="7"/>
+      <path class="a-lid" d="M86 82h90l14-28H100z"/>
+      <path class="a-inner" d="M54 100l32-18h90l-32 18z"/>
+      <path class="a-front" d="M54 100h90v48H54z"/>
+      <path class="a-side" d="M144 100l32-18v48l-32 18z"/>
+    </svg>
+    <h2>还没有浏览记录</h2>
+    <p>看过的商品会自动记在这里<br>方便你回头再找</p>
+    <a class="empty-btn" href="home-e.html">去逛逛</a>
+  </div>
+</div>
+<script src="theme.js"></script>
+</body>
+</html>

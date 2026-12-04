@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="ship">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<meta name="dsh-states" content="ship:待发货, pay:待支付, shipped:已发货, done:已完成">
+<title>E · 赭橙柔光 订单详情</title>
+<link rel="stylesheet" href="style-e.css">
+</head>
+<body>
+<div class="app pay-app">
+  <div class="status">
+    <span class="status-time">9:41</span>
+    <span class="status-right" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v2H1zM5 6h2v4H5zM9 4h2v6H9zM13 1.5h2V10h-2z" fill="currentColor"/></svg>
+      <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 10.4 9.9 7.8a3.4 3.4 0 0 0-4.8 0zM12.1 5.6a6.4 6.4 0 0 0-9.2 0L1.6 4.2a8.4 8.4 0 0 1 11.8 0z" fill="currentColor"/></svg>
+      <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="19" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-opacity=".35"/><rect x="2.1" y="2.1" width="14.2" height="6.8" rx="1.4" fill="currentColor"/><path d="M21.3 3.6v3.8a2.2 2.2 0 0 0 0-3.8z" fill="currentColor" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <div class="subnav">
+    <a class="icon-btn" href="orders-e.html" aria-label="返回订单列表"><svg class="i"><use href="icons.svg#chevron-left"/></svg></a>
+  </div>
+
+  <section class="od-head">
+    <span class="ost pay od-ost od-ost-pay">待支付</span>
+    <span class="ost ship od-ost od-ost-ship">待发货</span>
+    <span class="ost shipped od-ost od-ost-shipped">已发货</span>
+    <span class="ost done od-ost od-ost-done">已完成</span>
+    <h1 class="od-t od-t-pay">等待支付</h1>
+    <p class="od-t od-t-pay">请尽快完成支付，超时订单将自动关闭</p>
+    <h1 class="od-t od-t-ship">商家正在打包</h1>
+    <p class="od-t od-t-ship">预计 24 小时内发出 · 包裹将由顺丰承运</p>
+    <h1 class="od-t od-t-shipped">包裹已发出</h1>
+    <p class="od-t od-t-shipped">承运商：顺丰 · 预计 1 天内送达</p>
+    <h1 class="od-t od-t-done">交易已完成</h1>
+    <p class="od-t od-t-done">感谢你的支持，期待再次光临</p>
+    <span class="ono">订单号 ARK20261203008 · 2026-12-03 14:22</span>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h3><svg class="i"><use href="icons.svg#user"/></svg>收货信息</h3>
+    </div>
+    <div class="od-line"><b>林小满</b><span>138 0000 0000</span></div>
+    <p class="od-text">上海市徐汇区漕溪北路 88 号 12 楼</p>
+  </section>
+
+  <section class="hcard">
+    <div class="hli">
+      <img src="assets/ai-photo-fashion-02.jpg" alt="木桌上叠好的针织衫">
+      <div class="hli-main">
+        <h3>折叠羊绒针织衫</h3>
+        <p>米白 · M 码</p>
+      </div>
+      <div class="hli-side"><b>¥689</b><span>× 1</span></div>
+    </div>
+    <div class="hli">
+      <img src="assets/ai-photo-hotel-08.jpg" alt="床头柜上的台灯、书和陶杯">
+      <div class="hli-main">
+        <h3>陶杯与晨读灯</h3>
+        <p>暖白 · 含 5W 灯泡</p>
+      </div>
+      <div class="hli-side"><b>¥168</b><span>× 1</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sheet-rows">
+      <div><span>商品金额</span><b>¥857</b></div>
+      <div><span>运费</span><b>包邮</b></div>
+      <div><span>支付方式</span><b>支付宝</b></div>
+    </div>
+    <div class="sheet-total"><span>实付</span><b><i>¥</i>857</b></div>
+  </section>
+
+  <div class="savebar od-bar">
+    <button class="btn-save od-act od-act-pay">继续支付</button>
+    <button class="btn-save od-act od-act-ship">模拟发货</button>
+    <button class="btn-save od-act od-act-ship2">确认收货</button>
+  </div>
+</div>
+<script src="theme.js"></script>
+</body>
+</html>

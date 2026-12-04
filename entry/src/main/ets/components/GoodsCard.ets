@@ -2,6 +2,7 @@ import { router } from '@kit.ArkUI';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import { CartManager } from '../viewmodel/CartManager';
+import { FavoriteManager } from '../viewmodel/FavoriteManager';
 import { EMPTY_PRODUCT, Product } from '../viewmodel/Product';
 
 @Reusable
@@ -11,6 +12,7 @@ export struct GoodsCard {
   @Prop flashMode: boolean = false;
   @Prop compact: boolean = false;
   @Prop sourceTab: string = 'home';
+  @Prop favoriteAction: boolean = false;
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
 
   private theme(): ThemeColors {
@@ -40,10 +42,21 @@ export struct GoodsCard {
   }
 
   private addToCart(): void {
-    CartManager.addProduct(this.product, 1);
+    const added: boolean = CartManager.addProduct(this.product, 1);
     try {
       this.getUIContext().getPromptAction().showToast({
-        message: '添加成功'
+        message: added ? '添加成功' : '该商品最多加入 100 件'
+      });
+    } catch (error) {
+      console.error(`Failed to show toast: ${JSON.stringify(error)}`);
+    }
+  }
+
+  private removeFavorite(): void {
+    FavoriteManager.remove(this.product.id);
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: '已取消收藏'
       });
     } catch (error) {
       console.error(`Failed to show toast: ${JSON.stringify(error)}`);
@@ -177,20 +190,30 @@ export struct GoodsCard {
           Blank()
 
           Row() {
-            Text('+')
-              .fontSize(18)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.theme().brandDeep)
-              .lineHeight(20)
+            if (this.favoriteAction) {
+              SymbolGlyph($r('sys.symbol.heart_fill'))
+                .fontSize(17)
+                .fontColor([this.theme().brandDeep])
+            } else {
+              Text('+')
+                .fontSize(18)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.theme().brandDeep)
+                .lineHeight(20)
+            }
           }
           .width(28)
           .height(28)
           .justifyContent(FlexAlign.Center)
           .backgroundColor(this.theme().brandSoft)
           .borderRadius(14)
-          .accessibilityText('加入购物车')
+          .accessibilityText(this.favoriteAction ? '取消收藏' : '加入购物车')
           .onClick(() => {
-            this.addToCart();
+            if (this.favoriteAction) {
+              this.removeFavorite();
+            } else {
+              this.addToCart();
+            }
           })
         }
         .width('100%')

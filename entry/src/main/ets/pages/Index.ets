@@ -1,12 +1,17 @@
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { registerDesignTypography } from '../common/Typography';
+import { BrowseHistoryManager } from '../viewmodel/BrowseHistoryManager';
 import { CartManager } from '../viewmodel/CartManager';
+import { FavoriteManager } from '../viewmodel/FavoriteManager';
+import { OrderManager } from '../viewmodel/OrderManager';
 import { PersistenceManager } from '../viewmodel/PersistenceManager';
 import { ProfileManager } from '../viewmodel/ProfileManager';
 import { CartPage } from './Cart';
 import { CategoryPage } from './Category';
 import { HomePage } from './Home';
 import { ProfilePage } from './Profile';
+
+PersistenceManager.initialize();
 
 @Entry
 @Component
@@ -18,12 +23,13 @@ struct Index {
 
   aboutToAppear(): void {
     registerDesignTypography(this.getUIContext());
-    PersistenceManager.initialize();
-    AppStorage.setOrCreate<boolean>('isDarkMode', false);
     CartManager.initialize();
     ProfileManager.initialize();
+    FavoriteManager.initialize();
+    BrowseHistoryManager.initialize();
+    OrderManager.initialize();
     AppStorage.setOrCreate<number>('mainTabIndex', 0);
-    AppStorage.setOrCreate<string>('categorySelectedId', 'home');
+    AppStorage.setOrCreate<string>('categorySelectedId', 'all');
   }
 
   private theme(): ThemeColors {

@@ -15,8 +15,7 @@ export struct CategoryPage {
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
   @StorageLink('categorySelectedId')
   @Watch('onSelectedCategoryChanged')
-  selectedCategoryId: string = 'home';
-  @State selectedSubcategory: string = '全部';
+  selectedCategoryId: string = 'all';
   @State filteredCount: number = 0;
   @State isRefreshing: boolean = false;
   @State isInitialLoading: boolean = false;
@@ -25,38 +24,52 @@ export struct CategoryPage {
   @State loadedCount: number = 0;
   @State isLoadingMore: boolean = false;
   @State hasMoreProducts: boolean = true;
+  @State loadMoreFailed: boolean = false;
 
   private productDataSource: ProductDataSource = new ProductDataSource([]);
   private allFilteredProducts: Product[] = [];
+  private categoryScroller: Scroller = new Scroller();
 
   private categories: CategoryEntry[] = [
-    { id: 'home', label: '家居生活' },
+    { id: 'all', label: '全部分类' },
+    { id: 'digital', label: '数码家电' },
     { id: 'beauty', label: '美妆个护' },
     { id: 'fashion', label: '服饰鞋包' },
     { id: 'food', label: '食品生鲜' },
-    { id: 'digital', label: '数码家电' },
+    { id: 'home', label: '家居生活' },
     { id: 'sport', label: '运动户外' },
-    { id: 'baby', label: '母婴玩具' },
     { id: 'book', label: '图书文具' },
-    { id: 'auto', label: '汽车用品' },
-    { id: 'all', label: '全部分类' }
+    { id: 'baby', label: '母婴玩具' },
+    { id: 'auto', label: '汽车用品' }
   ];
 
   aboutToAppear(): void {
     if (!this.isValidCategory(this.selectedCategoryId)) {
-      this.selectedCategoryId = 'home';
+      this.selectedCategoryId = 'all';
     }
-    this.selectedSubcategory = '全部';
     this.loadInitialCategory();
+    setTimeout(() => {
+      this.restoreScrollPosition();
+    }, 80);
   }
 
   onSelectedCategoryChanged(): void {
     if (!this.isValidCategory(this.selectedCategoryId)) {
-      this.selectedCategoryId = 'home';
+      this.selectedCategoryId = 'all';
       return;
     }
-    this.selectedSubcategory = '全部';
+    AppStorage.setOrCreate<number>('categoryScrollOffset', 0);
     this.applyFilter();
+    setTimeout(() => {
+      this.categoryScroller.scrollTo({ xOffset: 0, yOffset: 0, animation: { duration: 0 } });
+    }, 20);
+  }
+
+  private restoreScrollPosition(): void {
+    const offset: number = AppStorage.get<number>('categoryScrollOffset') ?? 0;
+    if (offset > 0) {
+      this.categoryScroller.scrollTo({ xOffset: 0, yOffset: offset, animation: { duration: 0 } });
+    }
   }
 
   private theme(): ThemeColors {
@@ -82,43 +95,11 @@ export struct CategoryPage {
     return '分类';
   }
 
-  private subcategories(): string[] {
-    switch (this.selectedCategoryId) {
-      case 'home':
-        return ['全部', '床品', '灯具', '器皿'];
-      case 'beauty':
-        return ['全部', '精华'];
-      case 'fashion':
-        return ['全部', '针织', '外套', '包袋', '配饰'];
-      case 'food':
-        return ['全部', '咖啡'];
-      case 'digital':
-        return ['全部', '音频', '配件'];
-      case 'sport':
-        return ['全部', '训练', '恢复'];
-      case 'baby':
-        return ['全部', '玩具', '婴童'];
-      case 'book':
-        return ['全部', '阅读'];
-      case 'auto':
-        return ['全部', '车内', '收纳'];
-      default:
-        return ['全部'];
-    }
-  }
-
   private applyFilter(): void {
     const categoryId: string = this.selectedCategoryId;
-    const subcategory: string = this.selectedSubcategory;
     let result: Product[] = MOCK_PRODUCTS.filter((product: Product) => {
       return categoryId === 'all' || product.categoryId === categoryId;
     });
-
-    if (subcategory !== '全部') {
-      result = result.filter((product: Product) => {
-        return product.subcategory === subcategory;
-      });
-    }
 
     this.allFilteredProducts = result;
     this.filteredCount = result.length;
@@ -132,14 +113,6 @@ export struct CategoryPage {
       return;
     }
     this.selectedCategoryId = categoryId;
-  }
-
-  private selectSubcategory(subcategory: string): void {
-    if (this.selectedSubcategory === subcategory) {
-      return;
-    }
-    this.selectedSubcategory = subcategory;
-    this.applyFilter();
   }
 
   private loadInitialCategory(): void {
@@ -171,7 +144,6 @@ export struct CategoryPage {
         this.refreshFailed = true;
         return;
       }
-      this.selectedSubcategory = '全部';
       this.productDataSource.replaceAll([]);
       this.filteredCount = 0;
       setTimeout(() => {
@@ -195,7 +167,13 @@ export struct CategoryPage {
       return;
     }
     this.isLoadingMore = true;
+    this.loadMoreFailed = false;
     setTimeout(() => {
+      if (Math.random() < 0.2) {
+        this.isLoadingMore = false;
+        this.loadMoreFailed = true;
+        return;
+      }
       const nextCount: number = Math.min(this.filteredCount, this.loadedCount + 10);
       this.loadedCount = nextCount;
       this.productDataSource.replaceAll(this.allFilteredProducts.slice(0, nextCount));
@@ -325,28 +303,6 @@ export struct CategoryPage {
     })
   }
 
-  @Builder
-  private subcategoryChip(subcategory: string) {
-    Row() {
-      Text(subcategory)
-        .fontSize(12)
-        .fontWeight(this.selectedSubcategory === subcategory ? FontWeight.Bold : FontWeight.Medium)
-        .fontColor(this.selectedSubcategory === subcategory ?
-          this.theme().onBrand : this.theme().textSecondary)
-    }
-    .height(34)
-    .padding({ left: 14, right: 14 })
-    .backgroundColor(this.selectedSubcategory === subcategory ?
-      this.theme().brandDeep : this.theme().surface)
-    .borderWidth(1)
-    .borderColor(this.selectedSubcategory === subcategory ?
-      this.theme().brandDeep : this.theme().line)
-    .borderRadius(17)
-    .onClick(() => {
-      this.selectSubcategory(subcategory);
-    })
-  }
-
   build() {
     Column() {
       Row() {
@@ -429,7 +385,7 @@ export struct CategoryPage {
             .height(48)
           }, (category: CategoryEntry) => category.id)
         }
-        .width('25%')
+        .width(92)
         .height('100%')
         .padding({ top: 10, bottom: 20 })
         .scrollBar(BarState.Off)
@@ -437,8 +393,8 @@ export struct CategoryPage {
         .backgroundColor(this.theme().sand)
 
         Refresh({ refreshing: this.isRefreshing }) {
-          Stack({ alignContent: Alignment.Center }) {
-            Scroll() {
+          Stack({ alignContent: Alignment.TopStart }) {
+            Scroll(this.categoryScroller) {
               Column() {
             Row({ space: 8 }) {
               Text(this.currentCategoryLabel())
@@ -466,20 +422,6 @@ export struct CategoryPage {
               this.refreshFailedBanner()
             }
 
-            List({ space: 6 }) {
-              ForEach(this.subcategories(), (subcategory: string) => {
-                ListItem() {
-                  this.subcategoryChip(subcategory)
-                }
-              }, (subcategory: string) => subcategory)
-            }
-            .width('100%')
-            .height(40)
-            .listDirection(Axis.Horizontal)
-            .scrollBar(BarState.Off)
-            .edgeEffect(EdgeEffect.Spring)
-            .margin({ top: 8 })
-
             if (this.filteredCount > 0) {
               Grid() {
                 LazyForEach(this.productDataSource, (product: Product) => {
@@ -495,6 +437,7 @@ export struct CategoryPage {
               }
               .width('100%')
               .height(this.gridHeight())
+              .align(Alignment.TopStart)
               .columnsTemplate('1fr 1fr')
               .columnsGap(10)
               .rowsGap(12)
@@ -531,8 +474,9 @@ export struct CategoryPage {
                   .height(16)
                   .color(this.theme().brandDeep)
               }
-              Text(this.hasMoreProducts ?
-                (this.isLoadingMore ? '加载中...' : '上滑加载更多') : '—— 已经到底了 ——')
+              Text(this.loadMoreFailed ? '加载失败 · 点击重试' :
+                (this.hasMoreProducts ?
+                  (this.isLoadingMore ? '加载中...' : '上滑加载更多') : '—— 已经到底了 ——'))
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme().brandDeep)
@@ -544,18 +488,31 @@ export struct CategoryPage {
             .borderWidth(1)
             .borderColor(this.theme().line)
             .borderRadius(10)
+            .onClick(() => {
+              this.loadMoreCategory();
+            })
             }
             .width('100%')
             .padding({ left: 12, right: 16, top: 10, bottom: 12 })
             .alignItems(HorizontalAlign.Start)
+            .align(Alignment.TopStart)
           }
           .width('100%')
           .height('100%')
+          .align(Alignment.TopStart)
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
           .backgroundColor(this.theme().pageBackground)
           .onReachEnd(() => {
             this.loadMoreCategory();
+          })
+          .onDidScroll((_offset: number, _state: ScrollState) => {
+            AppStorage.setOrCreate<number>('categoryScrollOffset', this.categoryScroller.currentOffset().yOffset);
+          })
+          .onAppear(() => {
+            setTimeout(() => {
+              this.restoreScrollPosition();
+            }, 40);
           })
 
           if (this.isInitialLoading || this.initialLoadFailed) {
@@ -564,8 +521,9 @@ export struct CategoryPage {
           }
             .width('100%')
             .height('100%')
+            .align(Alignment.TopStart)
         }
-        .width('75%')
+        .layoutWeight(1)
         .height('100%')
         .onRefreshing(() => {
           this.refreshCategory();

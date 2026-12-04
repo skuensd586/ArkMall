@@ -10,134 +10,202 @@ struct Settings {
     return resolveTheme(this.isDarkMode);
   }
 
+  @Builder
+  private filterIcon() {
+    Column({ space: 2 }) {
+      Row()
+        .width(18)
+        .height(1.8)
+        .backgroundColor(this.theme().brandDeep)
+        .borderRadius(1)
+      Row()
+        .width(12)
+        .height(1.8)
+        .backgroundColor(this.theme().brandDeep)
+        .borderRadius(1)
+      Row()
+        .width(6)
+        .height(1.8)
+        .backgroundColor(this.theme().brandDeep)
+        .borderRadius(1)
+    }
+    .width(20)
+    .height(20)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  @Builder
+  private themeDot(lightColor: string, darkColor: string) {
+    Row() {
+      Row()
+        .width('50%')
+        .height('100%')
+        .backgroundColor(lightColor)
+      Row()
+        .width('50%')
+        .height('100%')
+        .backgroundColor(darkColor)
+    }
+    .width(12)
+    .height(12)
+    .borderRadius(6)
+    .clip(true)
+    .borderWidth(1)
+    .borderColor(this.theme().line)
+  }
+
+  @Builder
+  private themeCard(title: string, darkTheme: boolean, lightColor: string, darkColor: string) {
+    Row({ space: 7 }) {
+      this.themeDot(lightColor, darkColor)
+      Text(title)
+        .fontSize(12)
+        .fontWeight(this.isDarkMode === darkTheme ? FontWeight.Bold : FontWeight.Medium)
+        .fontColor(this.isDarkMode === darkTheme ? this.theme().brandDeep : this.theme().textSecondary)
+    }
+    .layoutWeight(1)
+    .height(44)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.isDarkMode === darkTheme ? this.theme().selectedSurface : this.theme().sunken)
+    .borderWidth(1)
+    .borderColor(this.isDarkMode === darkTheme ? this.theme().brand : this.theme().line)
+    .borderRadius(12)
+    .onClick(() => {
+      this.isDarkMode = darkTheme;
+    })
+    .accessibilityText(`切换到${title}`)
+    .accessibilitySelected(this.isDarkMode === darkTheme)
+  }
+
   build() {
     Column() {
-      Row({ space: 12 }) {
+      Column() {
         Row() {
-          SymbolGlyph($r('sys.symbol.chevron_left'))
-            .fontSize(22)
-            .fontColor([this.theme().ink])
+          Row() {
+            SymbolGlyph($r('sys.symbol.chevron_left'))
+              .fontSize(22)
+              .fontColor([this.theme().ink])
+          }
+          .width(44)
+          .height(44)
+          .justifyContent(FlexAlign.Center)
+          .backgroundColor(this.theme().surface)
+          .borderWidth(1)
+          .borderColor(this.theme().line)
+          .borderRadius(12)
+          .accessibilityText('返回')
+          .onClick(() => {
+            this.getUIContext().getRouter().back();
+          })
         }
-        .width(44)
-        .height(44)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.theme().surface)
-        .borderWidth(1)
-        .borderColor(this.theme().line)
-        .borderRadius(12)
-        .accessibilityText('返回')
-        .onClick(() => {
-          this.getUIContext().getRouter().back();
-        })
+        .width('100%')
+        .height(52)
+        .padding({ top: 6 })
 
         Column({ space: 5 }) {
-          Text('PREFERENCES')
+          Text('SETTINGS')
             .fontSize(12)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme().brandDeep)
             .letterSpacing(1.6)
           Text('设置')
             .fontSize(26)
-            .fontWeight(FontWeight.Normal)
+            .fontWeight(FontWeight.Bold)
             .fontColor(this.theme().ink)
             .fontFamily(DISPLAY_FONT_FAMILY)
             .lineHeight(29)
         }
+        .width('100%')
+        .padding({ top: 4 })
         .alignItems(HorizontalAlign.Start)
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Bottom)
-      .padding({ top: 12 })
 
-      Column() {
-        Row({ space: 12 }) {
-          Row() {
-            SymbolGlyph($r('sys.symbol.paintpalette'))
-              .fontSize(21)
-              .fontColor([this.theme().brandDeep])
-          }
-          .width(42)
-          .height(42)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor(this.theme().tile)
-          .borderRadius(12)
-
-          Column({ space: 4 }) {
-            Text('深色模式')
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold)
+        Column() {
+          Row({ space: 12 }) {
+            this.filterIcon()
+            Text('主题配色')
+              .layoutWeight(1)
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
               .fontColor(this.theme().ink)
-            Text(this.isDarkMode ? '暗夜青柠已启用' : '暖橙柔光已启用')
+            Text(this.isDarkMode ? '暗夜青柠' : '暖橙柔光')
               .fontSize(12)
               .fontColor(this.theme().muted)
           }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+          .height(52)
+          .padding({ left: 14, right: 14 })
 
-          Toggle({
-            type: ToggleType.Switch,
-            isOn: this.isDarkMode
-          })
-            .selectedColor(this.theme().brandDeep)
-            .switchPointColor(this.isDarkMode ? this.theme().onBrand : this.theme().surface)
-            .switchStyle({
-              unselectedColor: this.theme().line,
-              pointColor: this.theme().surface
-            })
-            .onChange((isOn: boolean) => {
-              this.isDarkMode = isOn;
-            })
+          Row({ space: 8 }) {
+            this.themeCard('暖橙柔光', false, '#F7F2EA', '#C85A1E')
+            this.themeCard('暗夜青柠', true, '#0B0B0C', '#D9FF3D')
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, bottom: 14 })
         }
         .width('100%')
-        .height(72)
-        .padding({ left: 14, right: 14 })
+        .margin({ top: 18 })
+        .backgroundColor(this.theme().surface)
+        .borderWidth(1)
+        .borderColor(this.theme().line)
+        .borderRadius(14)
+        .clip(true)
 
-        Divider()
-          .strokeWidth(1)
-          .color(this.theme().line)
-          .margin({ left: 14, right: 14 })
+        Column() {
+          Row({ space: 12 }) {
+            SymbolGlyph($r('sys.symbol.bag'))
+              .fontSize(20)
+              .fontColor([this.theme().brandDeep])
+            Text('应用名称')
+              .layoutWeight(1)
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme().ink)
+            Text('ArkMall')
+              .fontSize(12)
+              .fontColor(this.theme().muted)
+          }
+          .width('100%')
+          .height(52)
+          .padding({ left: 14, right: 14 })
 
-        Row({ space: 12 }) {
-          SymbolGlyph($r('sys.symbol.paintpalette'))
-            .fontSize(20)
-            .fontColor([this.theme().brandDeep])
-          Text('当前主题')
-            .layoutWeight(1)
-            .fontSize(13)
-            .fontColor(this.theme().ink)
-          Text(this.isDarkMode ? '暗夜青柠' : '暖橙柔光')
-            .fontSize(12)
-            .fontColor(this.theme().muted)
+          Divider()
+            .strokeWidth(1)
+            .color(this.theme().line)
+
+          Row({ space: 12 }) {
+            SymbolGlyph($r('sys.symbol.info_circle'))
+              .fontSize(20)
+              .fontColor([this.theme().brandDeep])
+            Text('版本')
+              .layoutWeight(1)
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme().ink)
+            Text('v1.0.0')
+              .fontSize(12)
+              .fontColor(this.theme().muted)
+          }
+          .width('100%')
+          .height(52)
+          .padding({ left: 14, right: 14 })
         }
         .width('100%')
-        .height(52)
-        .padding({ left: 14, right: 14 })
+        .margin({ top: 14 })
+        .backgroundColor(this.theme().surface)
+        .borderWidth(1)
+        .borderColor(this.theme().line)
+        .borderRadius(14)
+        .clip(true)
+
       }
       .width('100%')
-      .margin({ top: 22 })
-      .backgroundColor(this.theme().surface)
-      .borderWidth(1)
-      .borderColor(this.theme().line)
-      .borderRadius(14)
-      .shadow({
-        radius: 16,
-        color: this.theme().shadow,
-        offsetY: 6
-      })
-
-      Text('主题切换会同步应用到首页、分类、购物车和我的页面。')
-        .width('100%')
-        .margin({ top: 12 })
-        .padding({ left: 4, right: 4 })
-        .fontSize(12)
-        .lineHeight(18)
-        .fontColor(this.theme().muted)
-
-      Blank()
+      .padding({ left: 20, right: 20, bottom: 36 })
+      .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 20, right: 20, bottom: 24 })
+    .alignItems(HorizontalAlign.Start)
     .backgroundColor(this.theme().pageBackground)
   }
 }

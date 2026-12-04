@@ -35,13 +35,17 @@ interface ServiceItem {
 @Component
 export struct HomePage {
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
+  @StorageLink('homeScrollTarget') scrollTarget: string = '';
   @State isRefreshing: boolean = false;
   @State isInitialLoading: boolean = false;
   @State initialLoadFailed: boolean = false;
   @State refreshFailed: boolean = false;
+  @State featuredCount: number = 0;
+  @State heroIndex: number = 0;
 
   private flashDataSource: ProductDataSource = new ProductDataSource([]);
   private featuredDataSource: ProductDataSource = new ProductDataSource([]);
+  private homeScroller: Scroller = new Scroller();
 
   private heroSlides: HeroSlide[] = [
     {
@@ -49,7 +53,7 @@ export struct HomePage {
       productId: 'p011',
       title: '6折',
       subtitle: '秋冬精选 200+ 款',
-      description: '每人限购 3 件 · 立减 200',
+      description: '立减 200',
       action: '立即抢购',
       image: 'product_coat.jpg'
     },
@@ -66,11 +70,11 @@ export struct HomePage {
 
   private categories: CategoryItem[] = [
     { id: 'all', label: '全部', icon: $r('sys.symbol.grid'), highlighted: true },
-    { id: 'home', label: '家居生活', icon: $r('sys.symbol.house'), highlighted: false },
+    { id: 'digital', label: '数码家电', icon: $r('sys.symbol.phone'), highlighted: false },
     { id: 'beauty', label: '美妆个护', icon: $r('sys.symbol.drop'), highlighted: false },
     { id: 'fashion', label: '服饰鞋包', icon: $r('sys.symbol.shirt'), highlighted: false },
     { id: 'food', label: '食品生鲜', icon: $r('sys.symbol.cup'), highlighted: false },
-    { id: 'digital', label: '数码家电', icon: $r('sys.symbol.phone'), highlighted: false },
+    { id: 'home', label: '家居生活', icon: $r('sys.symbol.house'), highlighted: false },
     { id: 'sport', label: '运动户外', icon: $r('sys.symbol.dumbbell'), highlighted: false },
     { id: 'book', label: '图书文具', icon: $r('sys.symbol.book'), highlighted: false }
   ];
@@ -106,11 +110,15 @@ export struct HomePage {
 
   aboutToAppear(): void {
     this.loadInitialHome();
+    setTimeout(() => {
+      this.restoreScrollPosition();
+    }, 80);
   }
 
   private loadProducts(): void {
     this.flashDataSource.replaceAll(FLASH_SALE_PRODUCTS);
-    this.featuredDataSource.replaceAll(FEATURED_PRODUCTS.slice(0, 6));
+    this.featuredCount = Math.min(6, FEATURED_PRODUCTS.length);
+    this.featuredDataSource.replaceAll(FEATURED_PRODUCTS.slice(0, this.featuredCount));
   }
 
   private loadInitialHome(): void {
@@ -144,11 +152,24 @@ export struct HomePage {
       }
       this.flashDataSource.replaceAll([]);
       this.featuredDataSource.replaceAll([]);
+      this.featuredCount = 0;
       setTimeout(() => {
         this.loadProducts();
         this.isRefreshing = false;
       }, 50);
     }, 1000);
+  }
+
+  private restoreScrollPosition(): void {
+    const offset: number = AppStorage.get<number>('homeScrollOffset') ?? 0;
+    if (offset > 0) {
+      this.homeScroller.scrollTo({ xOffset: 0, yOffset: offset, animation: { duration: 0 } });
+    }
+  }
+
+  private featuredGridHeight(): number {
+    const rows: number = Math.ceil(this.featuredCount / 2);
+    return Math.max(0, rows * 214 + Math.max(0, rows - 1) * 10);
   }
 
   private formatPrice(price: number): string {
@@ -205,7 +226,7 @@ export struct HomePage {
       Row() {
         Blank()
         Image($rawfile(slide.image))
-          .width('56%')
+          .width('62%')
           .height('100%')
           .objectFit(ImageFit.Cover)
       }
@@ -269,13 +290,13 @@ export struct HomePage {
         .backgroundColor(this.theme().brandDeep)
         .borderRadius(22)
       }
-      .width('64%')
+      .width('66%')
       .height('100%')
-      .padding({ left: 18, right: 4, top: 20, bottom: 18 })
+      .padding({ left: 20, right: 4, top: 22, bottom: 20 })
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .height(218)
+    .height(252)
     .backgroundColor(this.theme().brandSoft)
     .borderRadius(16)
     .clip(true)
@@ -328,7 +349,7 @@ export struct HomePage {
         .maxLines(1)
     }
     .width('100%')
-    .height(64)
+    .height(78)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(item.highlighted ? this.theme().brandSoft : this.theme().surface)
     .borderWidth(1)
@@ -471,7 +492,7 @@ export struct HomePage {
   build() {
     Refresh({ refreshing: this.isRefreshing }) {
       Stack({ alignContent: Alignment.Center }) {
-        Scroll() {
+        Scroll(this.homeScroller) {
           Column() {
         Row() {
           Text() {
@@ -564,23 +585,33 @@ export struct HomePage {
             }, (slide: HeroSlide) => slide.eyebrow)
           }
           .width('100%')
-          .height(238)
+          .height(252)
           .loop(true)
           .autoPlay(true)
           .interval(4500)
-          .indicator(new DotIndicator()
-            .bottom(3)
-            .itemWidth(5)
-            .itemHeight(5)
-            .selectedItemWidth(14)
-            .selectedItemHeight(5)
-            .color(this.theme().track)
-            .selectedColor(this.theme().brandDeep))
+          .indicator(false)
+          .onChange((index: number) => {
+            this.heroIndex = index;
+          })
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
-        .margin({ top: 12 })
+        .padding({ left: 20, right: 20 })
+        .margin({ top: 16 })
         .alignItems(HorizontalAlign.Center)
+
+        Row({ space: 5 }) {
+          ForEach(this.heroSlides, (_slide: HeroSlide, index: number) => {
+            Row()
+              .width(this.heroIndex === index ? 14 : 5)
+              .height(5)
+              .backgroundColor(this.heroIndex === index ? this.theme().brandDeep : this.theme().dot)
+              .borderRadius(3)
+          }, (_slide: HeroSlide, index: number) => `hero-dot-${index}`)
+        }
+        .width('100%')
+        .height(20)
+        .justifyContent(FlexAlign.Center)
+        .margin({ top: 6 })
 
         Row() {
           Row() {
@@ -609,8 +640,8 @@ export struct HomePage {
           .borderRadius(12)
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
-        .margin({ top: 8 })
+        .padding({ left: 20, right: 20 })
+        .margin({ top: 12 })
 
         Column() {
           this.sectionTitle('全品类', '查看全部', 'all')
@@ -623,18 +654,18 @@ export struct HomePage {
             }, (item: CategoryItem) => item.label)
           }
           .width('100%')
-          .height(136)
+          .height(165)
           .columnsTemplate('1fr 1fr 1fr 1fr')
           .rowsTemplate('1fr 1fr')
-          .columnsGap(8)
-          .rowsGap(8)
+          .columnsGap(9)
+          .rowsGap(9)
           .scrollBar(BarState.Off)
           .enableScrollInteraction(false)
-          .margin({ top: 8 })
+          .margin({ top: 12 })
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
-        .margin({ top: 14 })
+        .padding({ left: 20, right: 20 })
+        .margin({ top: 22 })
 
         Column() {
           Row({ space: 9 }) {
@@ -686,8 +717,8 @@ export struct HomePage {
           .margin({ top: 8 })
         }
         .width('100%')
-        .padding({ left: 16, right: 0 })
-        .margin({ top: 14 })
+        .padding({ left: 20, right: 0 })
+        .margin({ top: 22 })
 
         Column() {
           this.sectionTitle('精选商品', '', '')
@@ -705,19 +736,19 @@ export struct HomePage {
             }, (product: Product) => `featured-${product.id}`)
           }
           .width('100%')
-          .height(662)
+          .height(this.featuredGridHeight())
           .columnsTemplate('1fr 1fr')
-          .columnsGap(10)
+          .columnsGap(12)
           .rowsGap(10)
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.None)
           .enableScrollInteraction(false)
           .cachedCount(4)
-          .margin({ top: 8 })
+          .margin({ top: 12 })
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
-        .margin({ top: 14 })
+        .padding({ left: 20, right: 20 })
+        .margin({ top: 22 })
 
         Column() {
           Row() {
@@ -747,19 +778,17 @@ export struct HomePage {
           .borderRadius(14)
           .clip(true)
 
-          Row({ space: 7 }) {
-            Text('—— 已经到底了 ——')
-              .fontSize(12)
-              .fontColor(this.theme().muted)
-          }
-          .width('100%')
-          .height(38)
-          .margin({ top: 12, bottom: 4 })
-          .justifyContent(FlexAlign.Center)
+          Text('已经到底了')
+            .width('100%')
+            .height(36)
+            .margin({ top: 12 })
+            .fontSize(12)
+            .fontColor(this.theme().muted)
+            .textAlign(TextAlign.Center)
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
-        .margin({ top: 14 })
+        .padding({ left: 20, right: 20 })
+        .margin({ top: 22 })
         }
         .width('100%')
         .padding({ top: 4, bottom: 16 })
@@ -769,6 +798,19 @@ export struct HomePage {
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .backgroundColor(this.theme().pageBackground)
+        .onDidScroll((_offset: number, _state: ScrollState) => {
+          AppStorage.setOrCreate<number>('homeScrollOffset', this.homeScroller.currentOffset().yOffset);
+        })
+        .onAppear(() => {
+          setTimeout(() => {
+            if (this.scrollTarget === 'featured') {
+              this.homeScroller.scrollTo({ xOffset: 0, yOffset: 760, animation: { duration: 260 } });
+              AppStorage.setOrCreate<string>('homeScrollTarget', '');
+            } else {
+              this.restoreScrollPosition();
+            }
+          }, 40);
+        })
 
         if (this.isInitialLoading || this.initialLoadFailed) {
           this.initialLoadOverlay()

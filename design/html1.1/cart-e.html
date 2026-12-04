@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<meta name="dsh-states" content="default:购物车, edit:编辑态, empty:空购物车">
+<title>E · 赭橙柔光 购物车</title>
+<link rel="stylesheet" href="style-e.css">
+</head>
+<body>
+<div class="app cart-app">
+  <div class="status">
+    <span class="status-time">9:41</span>
+    <span class="status-right" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v2H1zM5 6h2v4H5zM9 4h2v6H9zM13 1.5h2V10h-2z" fill="currentColor"/></svg>
+      <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 10.4 9.9 7.8a3.4 3.4 0 0 0-4.8 0zM12.1 5.6a6.4 6.4 0 0 0-9.2 0L1.6 4.2a8.4 8.4 0 0 1 11.8 0z" fill="currentColor"/></svg>
+      <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="19" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-opacity=".35"/><rect x="2.1" y="2.1" width="14.2" height="6.8" rx="1.4" fill="currentColor"/><path d="M21.3 3.6v3.8a2.2 2.2 0 0 0 0-3.8z" fill="currentColor" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <header class="page-head">
+    <div>
+      <p class="page-kicker"><span class="k-cart">CART · 5 件</span><span class="k-empty">CART · 0 件</span></p>
+      <h1>购物车</h1>
+    </div>
+    <button class="page-action"><span class="pa-edit">编辑</span><span class="pa-done">完成</span></button>
+  </header>
+
+  <section class="empty-state" aria-label="购物车为空">
+    <svg class="empty-art" viewBox="0 0 220 170" aria-hidden="true">
+      <circle class="a-bg" cx="110" cy="86" r="74"/>
+      <ellipse class="a-shadow" cx="112" cy="152" rx="62" ry="7"/>
+      <path class="a-lid" d="M86 82h90l14-28H100z"/>
+      <path class="a-inner" d="M54 100l32-18h90l-32 18z"/>
+      <path class="a-front" d="M54 100h90v48H54z"/>
+      <path class="a-side" d="M144 100l32-18v48l-32 18z"/>
+      <path class="a-star" d="M44 74v11M38.5 79.5h11"/>
+      <path class="a-star" d="M186 116v9M181.5 120.5h9"/>
+    </svg>
+    <h2>购物车还是空的</h2>
+    <p>今天的限时闪购还在进行<br>去看看有没有想带回家的</p>
+    <a class="empty-btn" href="home-e.html">去逛逛</a>
+  </section>
+
+  <div class="ship-strip">
+    <svg class="i ship-ico"><use href="icons.svg#truck"/></svg>
+    <b>已满 199</b> 本单包邮 · 跨店满减已生效
+    <span>查看优惠 ›</span>
+  </div>
+
+  <main>
+    <section class="shop-group">
+      <div class="shop-head">
+        <button class="check is-on" aria-label="选择店铺内全部商品"></button>
+        <h2 class="shop-name">云杉家居旗舰店</h2>
+        <span class="shop-badge">满减</span>
+        <svg class="i chev"><use href="icons.svg#chevron-right"/></svg>
+      </div>
+
+      <article class="citem">
+        <button class="check is-on" aria-label="选择 云杉亚麻四件套"></button>
+        <a class="citem-media" href="detail-e.html"><img src="assets/ai-photo-hotel-07.jpg" alt="铺着白色床品的床与早餐托盘"></a>
+        <div class="citem-body">
+          <h3 class="citem-name">云杉亚麻四件套</h3>
+          <p class="citem-spec">1.8m 床 · 燕麦色</p>
+          <div class="citem-row">
+            <span class="price"><i>¥</i>499</span>
+            <div class="stepper">
+              <button class="step" aria-label="减少数量">−</button>
+              <span class="qty">1</span>
+              <button class="step" aria-label="增加数量">+</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="citem">
+        <button class="check is-on" aria-label="选择 陶杯与晨读灯"></button>
+        <a class="citem-media" href="detail-e.html"><img src="assets/ai-photo-hotel-08.jpg" alt="床头柜上的台灯、书和陶杯"></a>
+        <div class="citem-body">
+          <h3 class="citem-name">陶杯与晨读灯</h3>
+          <p class="citem-spec">暖白 · 含 5W 灯泡</p>
+          <div class="citem-row">
+            <span class="price"><i>¥</i>168</span>
+            <div class="stepper">
+              <button class="step" aria-label="减少数量">−</button>
+              <span class="qty">2</span>
+              <button class="step" aria-label="增加数量">+</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="shop-group">
+      <div class="shop-head">
+        <button class="check is-part" aria-label="选择店铺内全部商品"></button>
+        <h2 class="shop-name">山雾服饰</h2>
+        <span class="shop-badge">包邮</span>
+        <svg class="i chev"><use href="icons.svg#chevron-right"/></svg>
+      </div>
+
+      <article class="citem">
+        <button class="check is-on" aria-label="选择 折叠羊绒针织衫"></button>
+        <a class="citem-media" href="detail-e.html"><img src="assets/ai-photo-fashion-02.jpg" alt="木桌上叠好的针织衫"></a>
+        <div class="citem-body">
+          <h3 class="citem-name">折叠羊绒针织衫</h3>
+          <p class="citem-spec">米白 · M 码</p>
+          <div class="citem-row">
+            <span class="price"><i>¥</i>689</span>
+            <div class="stepper">
+              <button class="step" aria-label="减少数量">−</button>
+              <span class="qty">1</span>
+              <button class="step" aria-label="增加数量">+</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="citem">
+        <button class="check" aria-label="选择 基础针织套装"></button>
+        <a class="citem-media" href="detail-e.html"><img src="assets/ai-photo-fashion-05.jpg" alt="纯色背景前的针织穿搭"></a>
+        <div class="citem-body">
+          <h3 class="citem-name">基础针织套装</h3>
+          <p class="citem-spec">燕麦 · L 码</p>
+          <div class="citem-row">
+            <span class="price"><i>¥</i>459</span>
+            <div class="stepper">
+              <button class="step" aria-label="减少数量">−</button>
+              <span class="qty">1</span>
+              <button class="step" aria-label="增加数量">+</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="list-card">
+      <div class="li">
+        <svg class="i"><use href="icons.svg#ticket"/></svg>
+        <span class="li-main">优惠券</span>
+        <span class="val">满 1000 减 120</span>
+      </div>
+      <div class="li">
+        <svg class="i"><use href="icons.svg#shield"/></svg>
+        <span class="li-main">退换保障</span>
+        <span class="val">7 天无理由退货</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="checkout">
+    <button class="check-all" aria-label="全选">
+      <span class="check is-part"></span>
+      全选
+    </button>
+    <div class="checkout-total c-normal">
+      <p>已选 4 件 · 优惠 ¥120</p>
+      <b><i>¥</i>1,404</b>
+    </div>
+    <a class="pay c-normal" href="confirm-order-e.html">去结算(4)</a>
+    <button class="del-btn c-edit">删除(4)</button>
+  </div>
+
+  <nav class="tabbar" aria-label="主导航">
+    <a href="home-e.html"><svg class="i"><use href="icons.svg#home"/></svg>首页</a>
+    <a href="category-e.html"><svg class="i"><use href="icons.svg#grid"/></svg>分类</a>
+    <a href="cart-e.html" aria-current="true"><svg class="i"><use href="icons.svg#cart"/></svg>购物车<span class="dot">5</span></a>
+    <a href="profile-e.html"><svg class="i"><use href="icons.svg#user"/></svg>我的</a>
+  </nav>
+</div>
+<script src="theme.js"></script>
+</body>
+</html>

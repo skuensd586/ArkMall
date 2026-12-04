@@ -10,6 +10,7 @@ struct ProfileEdit {
   @StorageLink('profileAvatarIndex') savedAvatarIndex: number = 0;
   @State draftNickname: string = '';
   @State draftAvatarIndex: number = 0;
+  @State errorMessage: string = '';
 
   aboutToAppear(): void {
     this.draftNickname = this.savedNickname;
@@ -21,18 +22,48 @@ struct ProfileEdit {
   }
 
   private saveProfile(): void {
-    const nickname: string = this.draftNickname.trim();
+    const nickname: string = this.draftNickname;
     if (nickname.length === 0) {
-      try {
-        this.getUIContext().getPromptAction().showToast({ message: '昵称不能为空' });
-      } catch (error) {
-        console.error(`Failed to show toast: ${JSON.stringify(error)}`);
-      }
+      this.errorMessage = '昵称不能为空';
+      return;
+    }
+    if (/\s/.test(nickname)) {
+      this.errorMessage = '昵称不能包含空格或其他空白字符';
+      return;
+    }
+    if (this.visibleCharacterCount(nickname) > 7) {
+      this.errorMessage = '昵称最多输入 7 个可见字符';
       return;
     }
 
+    this.errorMessage = '';
     ProfileManager.save(nickname, this.draftAvatarIndex);
     this.getUIContext().getRouter().back();
+  }
+
+  private visibleCharacterCount(value: string): number {
+    let count: number = 0;
+    let skipJoinedCharacter: boolean = false;
+    const characters: string[] = Array.from(value);
+    for (let index: number = 0; index < characters.length; index++) {
+      const codePoint: number = characters[index].codePointAt(0) ?? 0;
+      if (codePoint === 0x200D) {
+        skipJoinedCharacter = true;
+        continue;
+      }
+      if (skipJoinedCharacter) {
+        skipJoinedCharacter = false;
+        continue;
+      }
+      const isVariationSelector: boolean = codePoint >= 0xFE00 && codePoint <= 0xFE0F;
+      const isSkinTone: boolean = codePoint >= 0x1F3FB && codePoint <= 0x1F3FF;
+      const isCombiningMark: boolean = codePoint >= 0x0300 && codePoint <= 0x036F;
+      if (isVariationSelector || isSkinTone || isCombiningMark) {
+        continue;
+      }
+      count++;
+    }
+    return count;
   }
 
   @Builder
@@ -129,7 +160,7 @@ struct ProfileEdit {
               }, (avatar: string, index: number) => `${avatar}-${index}`)
             }
             .width('100%')
-            .height(142)
+            .height(138)
             .columnsTemplate('1fr 1fr 1fr')
             .rowsTemplate('1fr 1fr')
             .columnsGap(10)
@@ -166,30 +197,43 @@ struct ProfileEdit {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().ink)
                 .placeholderColor(this.theme().disabled)
-                .maxLength(7)
                 .onChange((value: string) => {
-                  this.draftNickname = value;
+                  if (this.visibleCharacterCount(value) <= 7) {
+                    this.draftNickname = value;
+                    this.errorMessage = '';
+                  } else {
+                    this.errorMessage = '昵称最多输入 7 个可见字符';
+                  }
                 })
 
-              Text(`${this.draftNickname.length}/7`)
+              Text(`${this.visibleCharacterCount(this.draftNickname)}/7`)
                 .fontSize(10)
-                .fontColor(this.theme().muted)
+                .fontColor(this.errorMessage.length > 0 ? this.theme().brandDeep : this.theme().textWarm)
             }
             .width('100%')
             .height(52)
             .padding({ left: 14, right: 14 })
             .margin({ top: 9 })
-            .backgroundColor(this.theme().sunken)
+            .backgroundColor(this.errorMessage.length > 0 ? this.theme().brandSoft : this.theme().sunken)
             .borderWidth(1)
-            .borderColor(this.theme().line)
+            .borderColor(this.errorMessage.length > 0 ? this.theme().brand : this.theme().line)
             .borderRadius(12)
 
-            Text('昵称会显示在订单、评价和收货信息里')
-              .width('100%')
-              .margin({ top: 10 })
-              .fontSize(12)
-              .lineHeight(18)
-              .fontColor(this.theme().muted)
+            if (this.errorMessage.length > 0) {
+              Text(this.errorMessage)
+                .width('100%')
+                .margin({ top: 8 })
+                .fontSize(12)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme().brandDeep)
+            } else {
+              Text('昵称会显示在订单、评价和收货信息里')
+                .width('100%')
+                .margin({ top: 10 })
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.theme().muted)
+            }
           }
           .width('100%')
           .padding(14)
@@ -204,24 +248,31 @@ struct ProfileEdit {
       }
       .width('100%')
       .layoutWeight(1)
+      .align(Alignment.Top)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
 
-      Row() {
-        Text('保存修改')
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().onBrand)
+      Column() {
+        Row() {
+          Text('保存修改')
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.theme().onBrand)
+        }
+        .width('100%')
+        .height(52)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.theme().brandDeep)
+        .borderRadius(26)
+        .onClick(() => {
+          this.saveProfile();
+        })
       }
-      .width('calc(100% - 40vp)')
-      .height(52)
-      .justifyContent(FlexAlign.Center)
-      .margin({ top: 12, bottom: 18 })
-      .backgroundColor(this.theme().brandDeep)
-      .borderRadius(26)
-      .onClick(() => {
-        this.saveProfile();
-      })
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 12, bottom: 26 })
+      .backgroundColor(this.theme().tabBar)
+      .borderWidth({ top: 1 })
+      .borderColor(this.theme().line)
     }
     .width('100%')
     .height('100%')

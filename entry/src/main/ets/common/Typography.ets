@@ -1,6 +1,7 @@
 import { UIContext } from '@kit.ArkUI';
 
 export const DISPLAY_FONT_FAMILY: string = 'Smiley Sans Oblique';
+export const BODY_FONT_FAMILY: string = 'HarmonyOS Sans SC';
 
 let designFontRegistered: boolean = false;
 

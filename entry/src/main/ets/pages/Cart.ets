@@ -1,3 +1,4 @@
+import { router } from '@kit.ArkUI';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import { CartItem, CartManager } from '../viewmodel/CartManager';
@@ -101,12 +102,24 @@ export struct CartPage {
     return true;
   }
 
+  private isShopPartiallySelected(shop: string): boolean {
+    const items: CartItem[] = this.itemsForShop(shop);
+    let selectedCount: number = 0;
+    for (let index: number = 0; index < items.length; index++) {
+      if (items[index].selected) {
+        selectedCount++;
+      }
+    }
+    return selectedCount > 0 && selectedCount < items.length;
+  }
+
   private shopBadge(shop: string): string {
     return shop === '云杉家居旗舰店' ? '满减' : '包邮';
   }
 
   private goHome(): void {
     AppStorage.setOrCreate<number>('mainTabIndex', 0);
+    AppStorage.setOrCreate<string>('homeScrollTarget', 'featured');
   }
 
   private setAllSelected(selected: boolean): void {
@@ -115,6 +128,14 @@ export struct CartPage {
   }
 
   private updateItemQuantity(productId: string, quantity: number): void {
+    if (quantity > 100) {
+      this.showToast('单件商品最多 100 件');
+      return;
+    }
+    if (quantity < 1) {
+      this.showToast('数量最少为 1 件，如需移除请点击删除');
+      return;
+    }
     CartManager.updateQuantity(productId, quantity);
     this.refreshCart();
   }
@@ -139,6 +160,44 @@ export struct CartPage {
     }
   }
 
+  private showToast(message: string): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message
+      });
+    } catch (error) {
+      console.error(`Failed to show toast: ${JSON.stringify(error)}`);
+    }
+  }
+
+  private openDetail(item: CartItem): void {
+    this.getUIContext().getRouter().pushUrl({
+      url: 'pages/Detail',
+      params: {
+        productId: item.productId,
+        sourceTab: 'cart'
+      }
+    }, router.RouterMode.Single, (error) => {
+      if (error) {
+        console.error(`Failed to open detail: ${error.code} ${error.message}`);
+      }
+    });
+  }
+
+  private openCheckout(): void {
+    if (this.selectedCount === 0) {
+      this.showToast('请先选择要结算的商品');
+      return;
+    }
+    this.getUIContext().getRouter().pushUrl({
+      url: 'pages/ConfirmOrder'
+    }, router.RouterMode.Single, (error) => {
+      if (error) {
+        console.error(`Failed to open checkout: ${error.code} ${error.message}`);
+      }
+    });
+  }
+
   private removeItem(productId: string): void {
     CartManager.removeProduct(productId);
     this.refreshCart();
@@ -156,21 +215,43 @@ export struct CartPage {
   @Builder
   private shopHeader(shop: string) {
     Row({ space: 8 }) {
-      Checkbox({ name: shop, group: 'cart-shop' })
-        .select(this.isShopSelected(shop))
-        .selectedColor(this.theme().brandDeep)
-        .unselectedColor(this.theme().edge)
-        .shape(CheckBoxShape.CIRCLE)
-        .mark({
-          strokeColor: this.theme().onBrand,
-          size: 12,
-          strokeWidth: 2
-        })
-        .width(28)
-        .height(28)
-        .onChange((selected: boolean) => {
-          this.setShopSelected(shop, selected);
-        })
+      Stack({ alignContent: Alignment.Center }) {
+        if (this.isShopPartiallySelected(shop)) {
+          Circle()
+            .width(22)
+            .height(22)
+            .fill(this.theme().brandDeep)
+          Row()
+            .width(10)
+            .height(2)
+            .backgroundColor(this.theme().onBrand)
+            .borderRadius(1)
+            .hitTestBehavior(HitTestMode.None)
+        } else {
+          Checkbox({ name: shop, group: 'cart-shop' })
+            .select(this.isShopSelected(shop))
+            .selectedColor(this.theme().brandDeep)
+            .unselectedColor(this.theme().edge)
+            .shape(CheckBoxShape.CIRCLE)
+            .mark({
+              strokeColor: this.theme().onBrand,
+              size: 12,
+              strokeWidth: 2
+            })
+            .width(28)
+            .height(28)
+            .onChange((selected: boolean) => {
+              this.setShopSelected(shop, selected);
+            })
+        }
+      }
+      .width(36)
+      .height(36)
+      .onClick(() => {
+        if (this.isShopPartiallySelected(shop)) {
+          this.setShopSelected(shop, true);
+        }
+      })
 
       Text(shop)
         .fontSize(14)
@@ -265,6 +346,9 @@ export struct CartPage {
         .height(82)
         .objectFit(ImageFit.Cover)
         .borderRadius(10)
+        .onClick(() => {
+          this.openDetail(item);
+        })
 
       Column() {
         Row({ space: 4 }) {
@@ -276,15 +360,25 @@ export struct CartPage {
             .fontFamily(DISPLAY_FONT_FAMILY)
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-          Text('删除')
-            .fontSize(10)
-            .fontColor(this.theme().muted)
-            .padding({ left: 5, right: 2, top: 5, bottom: 5 })
             .onClick(() => {
-              this.removeItem(item.productId);
+              this.openDetail(item);
             })
-            .accessibilityText(`删除${item.title}`)
+
+          Stack({ alignContent: Alignment.Center }) {
+            if (this.editing && item.selected) {
+              Text('删除')
+                .fontSize(10)
+                .fontColor(this.theme().brandDeep)
+                .accessibilityText(`删除${item.title}`)
+            }
+          }
+          .width(32)
+          .height(20)
+          .onClick(() => {
+            if (this.editing && item.selected) {
+              this.removeItem(item.productId);
+            }
+          })
         }
           .width('100%')
 
@@ -304,7 +398,7 @@ export struct CartPage {
               .fontSize(12)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme().brandDeep)
-            Span(this.formatPrice(item.price))
+            Span(this.formatPrice(item.price * item.quantity))
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme().brandDeep)
@@ -362,76 +456,96 @@ export struct CartPage {
     Row({ space: 8 }) {
       Row({ space: 5 }) {
         Stack({ alignContent: Alignment.Center }) {
-          Checkbox({ name: 'cart-select-all', group: 'cart-global' })
-            .select(this.allSelected)
-            .selectedColor(this.theme().brandDeep)
-            .unselectedColor(this.theme().edge)
-            .shape(CheckBoxShape.CIRCLE)
-            .mark({
-              strokeColor: this.theme().onBrand,
-              size: 12,
-              strokeWidth: 2
-            })
-            .width(28)
-            .height(28)
-            .onChange((selected: boolean) => {
-              this.setAllSelected(selected);
-            })
-
           if (this.partiallySelected && !this.allSelected) {
+            Circle()
+              .width(22)
+              .height(22)
+              .fill(this.theme().brandDeep)
             Row()
               .width(10)
               .height(2)
               .backgroundColor(this.theme().onBrand)
               .borderRadius(1)
               .hitTestBehavior(HitTestMode.None)
+          } else {
+            Checkbox({ name: 'cart-select-all', group: 'cart-global' })
+              .select(this.allSelected)
+              .selectedColor(this.theme().brandDeep)
+              .unselectedColor(this.theme().edge)
+              .shape(CheckBoxShape.CIRCLE)
+              .mark({
+                strokeColor: this.theme().onBrand,
+                size: 12,
+                strokeWidth: 2
+              })
+              .width(28)
+              .height(28)
+              .onChange((selected: boolean) => {
+                this.setAllSelected(selected);
+              })
           }
         }
         .width(36)
         .height(36)
+        .onClick(() => {
+          if (this.partiallySelected && !this.allSelected) {
+            this.setAllSelected(true);
+          }
+        })
 
         Text('全选')
           .fontSize(12)
           .fontColor(this.theme().textSecondary)
       }
 
-      Text('删除')
-        .fontSize(12)
-        .fontColor(this.selectedCount > 0 ? this.theme().muted : this.theme().disabled)
-        .padding({ left: 4, right: 4 })
+      Blank()
+
+      if (this.editing) {
+        Row() {
+          Text(`删除(${this.selectedCount})`)
+            .fontSize(13)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.selectedCount > 0 ? this.theme().onBrand : this.theme().muted)
+        }
+        .height(48)
+        .padding({ left: 22, right: 22 })
+        .backgroundColor(this.selectedCount > 0 ? this.theme().brandDeep : this.theme().track)
+        .borderRadius(24)
         .onClick(() => {
           this.removeSelectedItems();
         })
+      } else {
+        Column({ space: 1 }) {
+          Text(this.selectedCount > 0 ? `已选 ${this.selectedCount} 件 · 优惠 ¥${this.formatPrice(this.discount())}` : '请选择商品')
+            .fontSize(10)
+            .fontColor(this.theme().muted)
+          Text() {
+            Span('¥')
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme().brandDeep)
+            Span(this.formatPrice(this.payableTotal()))
+              .fontSize(21)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme().brandDeep)
+          }
+        }
+        .alignItems(HorizontalAlign.End)
 
-      Blank()
-
-      Column({ space: 1 }) {
-        Text(this.selectedCount > 0 ? `已优惠 ¥${this.formatPrice(this.discount())} · 包邮` : '请选择商品')
-          .fontSize(10)
-          .fontColor(this.theme().muted)
-        Text() {
-          Span('¥')
+        Row() {
+          Text(`去结算(${this.selectedCount})`)
             .fontSize(12)
             .fontWeight(FontWeight.Bold)
-            .fontColor(this.theme().brandDeep)
-          Span(this.formatPrice(this.payableTotal()))
-            .fontSize(21)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.theme().brandDeep)
+            .fontColor(this.selectedCount > 0 ? this.theme().onBrand : this.theme().muted)
         }
+        .height(44)
+        .padding({ left: 15, right: 15 })
+        .backgroundColor(this.selectedCount > 0 ? this.theme().brandDeep : this.theme().track)
+        .borderRadius(22)
+        .onClick(() => {
+          this.openCheckout();
+        })
       }
-      .alignItems(HorizontalAlign.End)
-
-      Row() {
-        Text(`去结算(${this.selectedCount})`)
-          .fontSize(12)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.selectedCount > 0 ? this.theme().onBrand : this.theme().muted)
-      }
-      .height(44)
-      .padding({ left: 15, right: 15 })
-      .backgroundColor(this.selectedCount > 0 ? this.theme().brandDeep : this.theme().track)
-      .borderRadius(22)
     }
     .width('100%')
     .height(62)
