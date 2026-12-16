@@ -1,14 +1,22 @@
 import { router } from '@kit.ArkUI';
+import { openPage } from '../common/OpenPage';
+import { SaleClock } from '../components/MallControls';
+import { SortMode, rankingProducts } from '../viewmodel/Catalog';
+import { notices, readNoticeIds } from '../viewmodel/Inbox';
+import { OrderRecord } from '../viewmodel/Order';
 import { GoodsCard } from '../components/GoodsCard';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import {
   FEATURED_PRODUCTS,
-  FLASH_SALE_PRODUCTS,
-  RANKING_PRODUCTS
+  FLASH_SALE_PRODUCTS
 } from '../viewmodel/MockData';
 import { Product } from '../viewmodel/Product';
 import { ProductDataSource } from '../viewmodel/ProductDataSource';
+
+const RANKING_PRODUCTS: Product[] = rankingProducts('all', SortMode.SALES).slice(0, 3);
+const FIRST_PAGE_SIZE: number = 4;
+const MORE_PAGE_SIZE: number = 6;
 
 interface HeroSlide {
   eyebrow: string;
@@ -35,16 +43,21 @@ interface ServiceItem {
 @Component
 export struct HomePage {
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
-  @StorageLink('homeScrollTarget') scrollTarget: string = '';
+  @StorageLink('homeScrollTarget') @Watch('scrollToFeatured') scrollTarget: string = '';
+  @StorageLink('orders') orders: OrderRecord[] = [];
+  @StorageLink('readMessagesJson') readMessages: string = '[]';
   @State isRefreshing: boolean = false;
   @State isInitialLoading: boolean = false;
   @State initialLoadFailed: boolean = false;
   @State refreshFailed: boolean = false;
-  @State featuredCount: number = 0;
+  @StorageLink('homeFeaturedCount') featuredCount: number = 0;
+  @State isLoadingMore: boolean = false;
+  @State loadMoreFailed: boolean = false;
   @State heroIndex: number = 0;
 
   private flashDataSource: ProductDataSource = new ProductDataSource([]);
-  private featuredDataSource: ProductDataSource = new ProductDataSource([]);
+  private featuredOffset: number = 0;
+  private loadTimer: number = -1;
   private homeScroller: Scroller = new Scroller();
 
   private heroSlides: HeroSlide[] = [
@@ -89,7 +102,13 @@ export struct HomePage {
     return resolveTheme(this.isDarkMode);
   }
 
-  private openHeroDetail(productId: string): void {
+  private unreadBadge(): string {
+    const read = readNoticeIds(this.readMessages);
+    const count = notices(this.orders).filter((item) => !read.includes(item.id)).length;
+    return count === 0 ? '' : (count > 99 ? '99+' : count.toString());
+  }
+
+  private openProduct(productId: string): void {
     this.getUIContext().getRouter().pushUrl({
       url: 'pages/Detail',
       params: {
@@ -104,31 +123,38 @@ export struct HomePage {
   }
 
   private openCategory(categoryId: string): void {
+    AppStorage.setOrCreate<string>('categoryQuery', '');
     AppStorage.setOrCreate<string>('categorySelectedId', categoryId);
     AppStorage.setOrCreate<number>('mainTabIndex', 1);
   }
 
   aboutToAppear(): void {
+    if (this.featuredCount > 0) {
+      this.flashDataSource.replaceAll(FLASH_SALE_PRODUCTS);
+      return;
+    }
     this.loadInitialHome();
-    setTimeout(() => {
-      this.restoreScrollPosition();
-    }, 80);
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.loadTimer);
   }
 
   private loadProducts(): void {
     this.flashDataSource.replaceAll(FLASH_SALE_PRODUCTS);
-    this.featuredCount = Math.min(6, FEATURED_PRODUCTS.length);
-    this.featuredDataSource.replaceAll(FEATURED_PRODUCTS.slice(0, this.featuredCount));
+    this.featuredCount = Math.min(FIRST_PAGE_SIZE, FEATURED_PRODUCTS.length);
+    this.loadMoreFailed = false;
   }
 
   private loadInitialHome(): void {
     if (this.isInitialLoading && !this.initialLoadFailed) {
       return;
     }
+    const retry: boolean = this.initialLoadFailed;
     this.isInitialLoading = true;
     this.initialLoadFailed = false;
-    setTimeout(() => {
-      if (Math.random() < 0.2) {
+    this.loadTimer = setTimeout(() => {
+      if (!retry && Math.random() < 0.2) {
         this.isInitialLoading = false;
         this.initialLoadFailed = true;
         return;
@@ -139,25 +165,47 @@ export struct HomePage {
   }
 
   private refreshHome(): void {
-    if (this.isRefreshing) {
+    if (this.isRefreshing || this.isInitialLoading || this.initialLoadFailed) {
       return;
     }
+    clearTimeout(this.loadTimer);
+    this.isLoadingMore = false;
     this.isRefreshing = true;
+    const retry: boolean = this.refreshFailed;
     this.refreshFailed = false;
-    setTimeout(() => {
-      if (Math.random() < 0.2) {
-        this.isRefreshing = false;
+    this.loadTimer = setTimeout(() => {
+      this.isRefreshing = false;
+      if (!retry && Math.random() < 0.2) {
         this.refreshFailed = true;
         return;
       }
-      this.flashDataSource.replaceAll([]);
-      this.featuredDataSource.replaceAll([]);
-      this.featuredCount = 0;
-      setTimeout(() => {
-        this.loadProducts();
-        this.isRefreshing = false;
-      }, 50);
+      this.loadProducts();
     }, 1000);
+  }
+
+  private loadMore(): void {
+    if (this.isLoadingMore || this.isRefreshing || this.featuredCount === 0 ||
+      this.featuredCount >= FEATURED_PRODUCTS.length) {
+      return;
+    }
+    const retry: boolean = this.loadMoreFailed;
+    this.loadMoreFailed = false;
+    this.isLoadingMore = true;
+    this.loadTimer = setTimeout(() => {
+      this.isLoadingMore = false;
+      if (!retry && Math.random() < 0.2) {
+        this.loadMoreFailed = true;
+        return;
+      }
+      this.featuredCount = Math.min(this.featuredCount + MORE_PAGE_SIZE, FEATURED_PRODUCTS.length);
+    }, 700);
+  }
+
+  private scrollToFeatured(): void {
+    if (this.scrollTarget === 'featured' && this.featuredOffset > 0 && this.featuredCount > 0) {
+      this.homeScroller.scrollTo({ xOffset: 0, yOffset: this.featuredOffset, animation: { duration: 260 } });
+      this.scrollTarget = '';
+    }
   }
 
   private restoreScrollPosition(): void {
@@ -167,9 +215,18 @@ export struct HomePage {
     }
   }
 
-  private featuredGridHeight(): number {
-    const rows: number = Math.ceil(this.featuredCount / 2);
-    return Math.max(0, rows * 214 + Math.max(0, rows - 1) * 10);
+  @Builder
+  private productGrid(firstPage: boolean) {
+    GridRow({ columns: 2, gutter: { x: 12, y: 14 } }) {
+      ForEach(firstPage ? FEATURED_PRODUCTS.slice(0, Math.min(FIRST_PAGE_SIZE, this.featuredCount)) :
+        FEATURED_PRODUCTS.slice(FIRST_PAGE_SIZE, this.featuredCount), (product: Product) => {
+        GridCol() {
+          GoodsCard({ product: product, sourceTab: 'home' })
+        }
+      }, (product: Product) => product.id)
+    }
+    .width('100%')
+    .margin({ top: 12 })
   }
 
   private formatPrice(price: number): string {
@@ -204,7 +261,7 @@ export struct HomePage {
 
       if (badge.length > 0) {
         Text(badge)
-          .width(17)
+          .width(badge.length > 1 ? 25 : 17)
           .height(17)
           .fontSize(10)
           .fontWeight(FontWeight.Bold)
@@ -301,7 +358,7 @@ export struct HomePage {
     .borderRadius(16)
     .clip(true)
     .onClick(() => {
-      this.openHeroDetail(slide.productId);
+      this.openProduct(slide.productId);
     })
   }
 
@@ -371,8 +428,8 @@ export struct HomePage {
         .fontFamily(DISPLAY_FONT_FAMILY)
 
       Image($rawfile(product.image))
-        .width(46)
-        .height(46)
+        .width(52)
+        .height(52)
         .objectFit(ImageFit.Cover)
         .borderRadius(10)
 
@@ -396,8 +453,9 @@ export struct HomePage {
         .fontColor(this.theme().brandDeep)
     }
     .width('100%')
-    .height(64)
+    .height(76)
     .padding({ left: 12, right: 12 })
+    .onClick(() => this.openProduct(product.id))
 
     if (index < RANKING_PRODUCTS.length - 1) {
       Divider()
@@ -519,8 +577,16 @@ export struct HomePage {
           Blank()
 
           Row({ space: 8 }) {
-            this.actionButton($r('sys.symbol.bell'), '消息通知', '3')
-            this.actionButton($r('sys.symbol.bag'), '购物袋', '')
+            Row() {
+              this.actionButton($r('sys.symbol.bell'), '消息通知', this.unreadBadge())
+            }
+            .onClick(() => openPage(this.getUIContext(), { url: 'pages/Messages' }))
+            Row() {
+              this.actionButton($r('sys.symbol.bag'), '购物袋', '')
+            }
+            .onClick(() => {
+              AppStorage.setOrCreate<number>('mainTabIndex', 2);
+            })
           }
         }
         .width('100%')
@@ -534,7 +600,7 @@ export struct HomePage {
               .fontSize(18)
               .fontColor([this.theme().ink])
 
-            Text('搜索全品类 · 耳机 / 咖啡 / 外套')
+            Text('搜索')
               .layoutWeight(1)
               .fontSize(13)
               .fontColor(this.theme().muted)
@@ -568,6 +634,9 @@ export struct HomePage {
         .width('100%')
         .padding({ left: 16, right: 16 })
         .margin({ top: 10 })
+        .onClick(() => {
+          openPage(this.getUIContext(), { url: 'pages/ProductSearch' });
+        })
 
         if (this.refreshFailed) {
           Column() {
@@ -674,14 +743,7 @@ export struct HomePage {
               .fontWeight(FontWeight.Normal)
               .fontColor(this.theme().ink)
               .fontFamily(DISPLAY_FONT_FAMILY)
-            Text('02:14:39')
-              .height(22)
-              .padding({ left: 8, right: 8 })
-              .fontSize(11)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.theme().brandDeep)
-              .backgroundColor(this.theme().sand)
-              .borderRadius(12)
+            SaleClock()
             Blank()
             Row({ space: 2 }) {
               Text('全部')
@@ -691,6 +753,11 @@ export struct HomePage {
                 .fontSize(13)
                 .fontColor([this.theme().muted])
             }
+            .height(44)
+            .constraintSize({ minWidth: 44 })
+            .onClick(() => {
+              openPage(this.getUIContext(), { url: 'pages/FlashSale' });
+            })
           }
           .width('100%')
           .height(34)
@@ -705,11 +772,11 @@ export struct HomePage {
                   sourceTab: 'home'
                 })
               }
-              .width(132)
+              .width(136)
             }, (product: Product) => `flash-${product.id}`)
           }
           .width('100%')
-          .height(196)
+          .height(232)
           .listDirection(Axis.Horizontal)
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
@@ -723,32 +790,15 @@ export struct HomePage {
         Column() {
           this.sectionTitle('精选商品', '', '')
 
-          Grid() {
-            LazyForEach(this.featuredDataSource, (product: Product) => {
-              GridItem() {
-                GoodsCard({
-                  product: product,
-                  flashMode: false,
-                  sourceTab: 'home'
-                })
-              }
-              .height(214)
-            }, (product: Product) => `featured-${product.id}`)
-          }
-          .width('100%')
-          .height(this.featuredGridHeight())
-          .columnsTemplate('1fr 1fr')
-          .columnsGap(12)
-          .rowsGap(10)
-          .scrollBar(BarState.Off)
-          .edgeEffect(EdgeEffect.None)
-          .enableScrollInteraction(false)
-          .cachedCount(4)
-          .margin({ top: 12 })
+          this.productGrid(true)
         }
         .width('100%')
         .padding({ left: 20, right: 20 })
         .margin({ top: 22 })
+        .onAreaChange((_oldArea: Area, area: Area) => {
+          this.featuredOffset = Number(area.position.y);
+          this.scrollToFeatured();
+        })
 
         Column() {
           Row() {
@@ -758,9 +808,11 @@ export struct HomePage {
               .fontColor(this.theme().ink)
               .fontFamily(DISPLAY_FONT_FAMILY)
             Blank()
-            Text('近 7 天成交')
-              .fontSize(12)
-              .fontColor(this.theme().muted)
+            Text('完整榜单 ›')
+              .height(44)
+              .fontSize(13)
+              .fontColor(this.theme().brandDeep)
+              .onClick(() => openPage(this.getUIContext(), { url: 'pages/Ranking' }))
           }
           .width('100%')
           .height(34)
@@ -778,13 +830,20 @@ export struct HomePage {
           .borderRadius(14)
           .clip(true)
 
-          Text('已经到底了')
+          if (this.featuredCount > FIRST_PAGE_SIZE) {
+            this.productGrid(false)
+          }
+          Text(this.loadMoreFailed ? '加载失败 · 点击重试' : (this.isLoadingMore ? '加载中...' :
+            (this.featuredCount < FEATURED_PRODUCTS.length ? '上滑加载更多' : '已经到底了')))
             .width('100%')
-            .height(36)
+            .height(44)
             .margin({ top: 12 })
             .fontSize(12)
-            .fontColor(this.theme().muted)
+            .fontColor(this.loadMoreFailed ? this.theme().brandDeep : this.theme().muted)
             .textAlign(TextAlign.Center)
+            .onClick(() => {
+              this.loadMore();
+            })
         }
         .width('100%')
         .padding({ left: 20, right: 20 })
@@ -798,14 +857,18 @@ export struct HomePage {
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .backgroundColor(this.theme().pageBackground)
+        .onReachEnd(() => {
+          if (!this.loadMoreFailed) {
+            this.loadMore();
+          }
+        })
         .onDidScroll((_offset: number, _state: ScrollState) => {
           AppStorage.setOrCreate<number>('homeScrollOffset', this.homeScroller.currentOffset().yOffset);
         })
         .onAppear(() => {
           setTimeout(() => {
             if (this.scrollTarget === 'featured') {
-              this.homeScroller.scrollTo({ xOffset: 0, yOffset: 760, animation: { duration: 260 } });
-              AppStorage.setOrCreate<string>('homeScrollTarget', '');
+              this.scrollToFeatured();
             } else {
               this.restoreScrollPosition();
             }

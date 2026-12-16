@@ -1,4 +1,7 @@
+import { openPage } from '../common/OpenPage';
 import { router } from '@kit.ArkUI';
+import { AddressBook } from '../viewmodel/AddressBook';
+import { CouponWallet } from '../viewmodel/CouponWallet';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import { BrowseHistoryManager } from '../viewmodel/BrowseHistoryManager';
@@ -16,6 +19,9 @@ interface StatItem {
 
 @Component
 export struct ProfilePage {
+  @StorageLink('addressesJson') @Watch('refreshProfileData') addressesJson: string = '';
+  @State addressCount: number = 0;
+  @State couponCount: number = 0;
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
   @StorageLink('profileNickname') profileNickname: string = '林小满';
   @StorageLink('profileAvatarIndex') profileAvatarIndex: number = 0;
@@ -35,6 +41,8 @@ export struct ProfilePage {
   }
 
   private refreshProfileData(): void {
+    this.addressCount = AddressBook.entries().length;
+    this.couponCount = CouponWallet.count();
     this.favoriteItems = FavoriteManager.getProducts();
     this.historyCount = BrowseHistoryManager.getCount();
     this.orderCounts = [
@@ -50,28 +58,10 @@ export struct ProfilePage {
   }
 
   @Builder
-  private filterIcon(size: number) {
-    Column({ space: 2 }) {
-      Row()
-        .width(size)
-        .height(1.8)
-        .backgroundColor(this.theme().brandDeep)
-        .borderRadius(1)
-      Row()
-        .width(size * 0.66)
-        .height(1.8)
-        .backgroundColor(this.theme().brandDeep)
-        .borderRadius(1)
-      Row()
-        .width(size * 0.34)
-        .height(1.8)
-        .backgroundColor(this.theme().brandDeep)
-        .borderRadius(1)
-    }
-    .width(22)
-    .height(22)
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
+  private settingsIcon() {
+    SymbolGlyph($r('sys.symbol.gearshape'))
+      .fontSize(22)
+      .fontColor([this.theme().brandDeep])
   }
 
   private openSettings(): void {
@@ -139,7 +129,7 @@ export struct ProfilePage {
     return [
       { value: this.favoriteItems.length.toString(), label: '收藏', action: 'favorites' },
       { value: this.historyCount.toString(), label: '浏览', action: 'history' },
-      { value: '3', label: '优惠券', action: 'soon' },
+      { value: this.couponCount.toString(), label: '优惠券', action: 'coupons' },
       { value: '860', label: '积分', action: 'soon' }
     ];
   }
@@ -149,6 +139,8 @@ export struct ProfilePage {
       this.openFavorites();
     } else if (action === 'history') {
       this.openHistory();
+    } else if (action === 'coupons') {
+      openPage(this.getUIContext(), { url: 'pages/Coupons' });
     } else {
       this.showComingSoon();
     }
@@ -159,7 +151,7 @@ export struct ProfilePage {
     Row() {
       Row({ space: 7 }) {
         if (target === 'settings') {
-          this.filterIcon(18)
+          this.settingsIcon()
         } else {
           SymbolGlyph(icon)
             .fontSize(20)
@@ -308,6 +300,10 @@ export struct ProfilePage {
         this.openSettings();
       } else if (target === 'history') {
         this.openHistory();
+      } else if (target === 'addresses') {
+        openPage(this.getUIContext(), { url: 'pages/AddressList' });
+      } else if (target === 'coupons') {
+        this.openStat('coupons');
       } else {
         this.showComingSoon();
       }
@@ -336,7 +332,7 @@ export struct ProfilePage {
           Blank()
 
           Row() {
-            this.filterIcon(18)
+            this.settingsIcon()
           }
           .width(44)
           .height(44)
@@ -451,7 +447,7 @@ export struct ProfilePage {
             .onClick(() => {
               this.openStat(item.action);
             })
-          }, (item: StatItem) => item.label)
+          }, (item: StatItem) => `${item.label}-${item.value}`)
         }
         .width('100%')
         .height(76)
@@ -554,9 +550,9 @@ export struct ProfilePage {
         Column() {
           this.listRow($r('sys.symbol.clock'), '浏览历史',
             `${this.historyCount} 件`, true, 'history')
-          this.listRow($r('sys.symbol.truck_box_fill'), '收货地址', '2 个', true, 'soon')
-          this.listRow($r('sys.symbol.ticket_fill'), '我的优惠券', '3 张', true, 'soon')
-          this.listRow($r('sys.symbol.line_3_horizontal'), '设置', '应用设置', false, 'settings')
+          this.listRow($r('sys.symbol.truck_box_fill'), '收货地址', `${this.addressCount} 个`, true, 'addresses')
+          this.listRow($r('sys.symbol.ticket_fill'), '我的优惠券', `${this.couponCount} 张`, true, 'coupons')
+          this.listRow($r('sys.symbol.gearshape'), '设置', '应用设置', false, 'settings')
         }
         .width('100%')
         .margin({ top: 14 })

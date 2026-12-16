@@ -5,7 +5,6 @@ import { CartManager } from '../viewmodel/CartManager';
 import { FavoriteManager } from '../viewmodel/FavoriteManager';
 import { OrderManager } from '../viewmodel/OrderManager';
 import { PersistenceManager } from '../viewmodel/PersistenceManager';
-import { ProfileManager } from '../viewmodel/ProfileManager';
 import { CartPage } from './Cart';
 import { CategoryPage } from './Category';
 import { HomePage } from './Home';
@@ -24,7 +23,6 @@ struct Index {
   aboutToAppear(): void {
     registerDesignTypography(this.getUIContext());
     CartManager.initialize();
-    ProfileManager.initialize();
     FavoriteManager.initialize();
     BrowseHistoryManager.initialize();
     OrderManager.initialize();

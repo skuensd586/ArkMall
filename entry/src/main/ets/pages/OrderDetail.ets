@@ -49,6 +49,12 @@ struct OrderDetail {
     return resolveTheme(this.isDarkMode);
   }
 
+  private subtotal(): number {
+    return this.order.items.reduce((sum: number, item: OrderItemSnapshot) => {
+      return sum + item.price * item.quantity;
+    }, 0);
+  }
+
   private actionLabel(): string {
     if (this.order.status === OrderStatus.PENDING_PAYMENT) {
       return '继续支付';
@@ -77,12 +83,12 @@ struct OrderDetail {
       return;
     }
     if (this.order.status === OrderStatus.TO_SHIP) {
-      OrderManager.ship(this.order.id);
-      this.showToast('已模拟发货');
+      if (OrderManager.ship(this.order.id)) {
+        this.showToast('已模拟发货');
+      }
       return;
     }
-    if (this.order.status === OrderStatus.SHIPPED) {
-      OrderManager.complete(this.order.id);
+    if (this.order.status === OrderStatus.SHIPPED && OrderManager.complete(this.order.id)) {
       this.showToast('已确认收货');
     }
   }
@@ -252,7 +258,7 @@ struct OrderDetail {
           Column() {
             ForEach(this.order.items, (item: OrderItemSnapshot, index: number) => {
               this.orderItem(item, index)
-            }, (item: OrderItemSnapshot) => `detail-${item.productId}`)
+            }, (item: OrderItemSnapshot) => `detail-${item.productId}-${item.spec}`)
           }
           .width('100%')
           .margin({ top: 14 })
@@ -268,10 +274,22 @@ struct OrderDetail {
                 .layoutWeight(1)
                 .fontSize(12)
                 .fontColor(this.theme().textSecondary)
-              Text(`¥${Math.round(this.order.totalAmount).toString()}`)
+              Text(`¥${Math.round(this.subtotal()).toString()}`)
                 .fontSize(13)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().ink)
+            }
+            if (this.subtotal() > this.order.totalAmount) {
+              Row() {
+                Text('优惠')
+                  .layoutWeight(1)
+                  .fontSize(12)
+                  .fontColor(this.theme().textSecondary)
+                Text(`-¥${Math.round(this.subtotal() - this.order.totalAmount)}`)
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().brandDeep)
+              }
             }
             Row() {
               Text('运费')
@@ -299,7 +317,7 @@ struct OrderDetail {
               .strokeWidth(1)
               .color(this.theme().line)
             Row() {
-              Text('实付')
+              Text(this.order.status === OrderStatus.PENDING_PAYMENT ? '应付' : '实付')
                 .layoutWeight(1)
                 .fontSize(12)
                 .fontColor(this.theme().muted)

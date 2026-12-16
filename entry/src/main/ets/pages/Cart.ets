@@ -1,3 +1,4 @@
+import { openPage } from '../common/OpenPage';
 import { router } from '@kit.ArkUI';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
@@ -5,6 +6,7 @@ import { CartItem, CartManager } from '../viewmodel/CartManager';
 
 @Component
 export struct CartPage {
+  @StorageLink('couponChoice') couponChoice: string = 'auto';
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
   @StorageLink('cartRevision') @Watch('onCartRevisionChanged') cartRevision: number = 0;
   @State cartItems: CartItem[] = [];
@@ -40,6 +42,9 @@ export struct CartPage {
     });
 
     const selectedItems: CartItem[] = this.cartItems.filter((item: CartItem) => item.selected);
+    if (this.cartItems.length === 0) {
+      this.editing = false;
+    }
     this.totalCount = this.cartItems.reduce((total: number, item: CartItem) => {
       return total + item.quantity;
     }, 0);
@@ -67,11 +72,11 @@ export struct CartPage {
   }
 
   private discount(): number {
-    return this.selectedTotal >= 1000 ? 120 : 0;
+    return CartManager.discount(this.selectedTotal, this.couponChoice);
   }
 
   private payableTotal(): number {
-    return Math.max(0, this.selectedTotal - this.discount());
+    return CartManager.payableTotal(this.selectedTotal, this.couponChoice);
   }
 
   private shopNames(): string[] {
@@ -127,7 +132,7 @@ export struct CartPage {
     this.refreshCart();
   }
 
-  private updateItemQuantity(productId: string, quantity: number): void {
+  private updateItemQuantity(item: CartItem, quantity: number): void {
     if (quantity > 100) {
       this.showToast('单件商品最多 100 件');
       return;
@@ -136,12 +141,15 @@ export struct CartPage {
       this.showToast('数量最少为 1 件，如需移除请点击删除');
       return;
     }
-    CartManager.updateQuantity(productId, quantity);
+    if (!CartManager.updateQuantity(item.productId, quantity, item.spec)) {
+      this.showToast('该商品各型号合计最多 100 件');
+      return;
+    }
     this.refreshCart();
   }
 
-  private setItemSelected(productId: string, selected: boolean): void {
-    CartManager.setItemSelected(productId, selected);
+  private setItemSelected(item: CartItem, selected: boolean): void {
+    CartManager.setItemSelected(item.productId, selected, item.spec);
     this.refreshCart();
   }
 
@@ -175,7 +183,8 @@ export struct CartPage {
       url: 'pages/Detail',
       params: {
         productId: item.productId,
-        sourceTab: 'cart'
+        sourceTab: 'cart',
+        spec: item.spec
       }
     }, router.RouterMode.Single, (error) => {
       if (error) {
@@ -198,8 +207,8 @@ export struct CartPage {
     });
   }
 
-  private removeItem(productId: string): void {
-    CartManager.removeProduct(productId);
+  private removeItem(item: CartItem): void {
+    CartManager.removeProduct(item.productId, item.spec);
     this.refreshCart();
     this.showDeletedToast();
   }
@@ -291,7 +300,7 @@ export struct CartPage {
       .height(32)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
-        this.updateItemQuantity(item.productId, item.quantity - 1);
+        this.updateItemQuantity(item, item.quantity - 1);
       })
       .accessibilityText('减少数量')
 
@@ -311,7 +320,7 @@ export struct CartPage {
       .height(32)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
-        this.updateItemQuantity(item.productId, item.quantity + 1);
+        this.updateItemQuantity(item, item.quantity + 1);
       })
       .accessibilityText('增加数量')
     }
@@ -325,7 +334,7 @@ export struct CartPage {
   @Builder
   private cartItemRow(item: CartItem) {
     Row({ space: 7 }) {
-      Checkbox({ name: item.productId, group: 'cart-item' })
+      Checkbox({ name: `${item.productId}-${item.spec}`, group: 'cart-item' })
         .select(item.selected)
         .selectedColor(this.theme().brandDeep)
         .unselectedColor(this.theme().edge)
@@ -338,7 +347,7 @@ export struct CartPage {
         .width(28)
         .height(28)
         .onChange((selected: boolean) => {
-          this.setItemSelected(item.productId, selected);
+          this.setItemSelected(item, selected);
         })
 
       Image($rawfile(item.image))
@@ -376,7 +385,7 @@ export struct CartPage {
           .height(20)
           .onClick(() => {
             if (this.editing && item.selected) {
-              this.removeItem(item.productId);
+              this.removeItem(item);
             }
           })
         }
@@ -428,11 +437,11 @@ export struct CartPage {
       SymbolGlyph($r('sys.symbol.truck_box_fill'))
         .fontSize(17)
         .fontColor([this.theme().brandDeep])
-      Text('已满 199')
+      Text('顺丰包邮')
         .fontSize(12)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.theme().brandDeep)
-      Text('本单包邮 · 跨店满减已生效')
+      Text(this.discount() > 0 ? `本单已优惠 ¥${this.discount()}` : '每单可用一张券')
         .fontSize(11)
         .fontColor(this.theme().textSecondary)
       Blank()
@@ -449,6 +458,9 @@ export struct CartPage {
     .padding({ left: 12, right: 12 })
     .backgroundColor(this.theme().brandSoft)
     .borderRadius(12)
+    .onClick(() => {
+      openPage(this.getUIContext(), { url: 'pages/Coupons', params: { choosing: true } });
+    })
   }
 
   @Builder
@@ -656,7 +668,7 @@ export struct CartPage {
                 ListItem() {
                   this.cartItemRow(item)
                 }
-              }, (item: CartItem) => `${item.productId}-${this.localRevision}`)
+              }, (item: CartItem) => `${item.productId}-${item.spec}-${this.localRevision}`)
             }
             .width('100%')
             .margin({ bottom: 12 })
@@ -677,13 +689,16 @@ export struct CartPage {
                   .layoutWeight(1)
                   .fontSize(13)
                   .fontColor(this.theme().ink)
-                Text('满 1000 减 120')
+                Text(this.discount() > 0 ? `已减 ¥${this.discount()} ›` : '选择优惠券 ›')
                   .fontSize(12)
-                  .fontColor(this.theme().muted)
+                  .fontColor(this.theme().brandDeep)
               }
               .width('100%')
               .height(48)
               .padding({ left: 12, right: 12 })
+              .onClick(() => {
+                openPage(this.getUIContext(), { url: 'pages/Coupons', params: { choosing: true } });
+              })
 
               Divider()
                 .strokeWidth(1)

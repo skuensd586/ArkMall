@@ -1,4 +1,6 @@
-import { CartItem } from './CartManager';
+import { CartItem, CartManager } from './CartManager';
+import { AddressBook } from './AddressBook';
+import { CouponWallet } from './CouponWallet';
 import {
   DEFAULT_SHIPPING_ADDRESS,
   OrderItemSnapshot,
@@ -54,9 +56,22 @@ export class OrderManager {
     return count;
   }
 
-  public static createPendingOrder(items: CartItem[], totalAmount: number): OrderRecord {
+  public static createPendingOrder(items: CartItem[], totalAmount: number,
+    choice: string = 'auto'): OrderRecord | undefined {
+    const selected: CartItem[] = CartManager.getItems().filter((item: CartItem) => item.selected);
+    if (selected.length === 0 || selected.length !== items.length) {
+      return undefined;
+    }
+    let subtotal: number = 0;
     const snapshots: OrderItemSnapshot[] = [];
     for (let index: number = 0; index < items.length; index++) {
+      const current: CartItem = selected[index];
+      if (current.productId !== items[index].productId || current.spec !== items[index].spec ||
+        current.price !== items[index].price || current.quantity !== items[index].quantity || !Number.isInteger(current.quantity) ||
+        current.quantity < 1 || current.quantity > 100 || !Number.isFinite(current.price) || current.price <= 0) {
+        return undefined;
+      }
+      subtotal += current.price * current.quantity;
       snapshots.push({
         productId: items[index].productId,
         title: items[index].title,
@@ -66,11 +81,15 @@ export class OrderManager {
         quantity: items[index].quantity
       });
     }
-    const nickname: string = AppStorage.get<string>('profileNickname') ?? '林小满';
+    const coupon = CouponWallet.eligible(subtotal, choice);
+    const selectedAddress = AddressBook.current();
+    if (!selectedAddress || !Number.isFinite(totalAmount) || totalAmount !== subtotal - (coupon?.amount ?? 0)) {
+      return undefined;
+    }
     const address: ShippingAddress = {
-      receiver: nickname.length > 0 ? nickname : DEFAULT_SHIPPING_ADDRESS.receiver,
-      phone: DEFAULT_SHIPPING_ADDRESS.phone,
-      address: DEFAULT_SHIPPING_ADDRESS.address
+      receiver: selectedAddress.receiver,
+      phone: selectedAddress.phone,
+      address: selectedAddress.address
     };
     const order: OrderRecord = {
       id: OrderManager.nextOrderId(),
@@ -79,6 +98,7 @@ export class OrderManager {
       items: snapshots,
       totalAmount: totalAmount,
       address: address,
+      couponId: coupon?.id,
       paymentMethod: ''
     };
     const next: OrderRecord[] = [order];
@@ -87,19 +107,22 @@ export class OrderManager {
       next.push(current[index]);
     }
     OrderManager.commit(next);
+    CartManager.removeSelected();
+    AppStorage.setOrCreate<string>('couponChoice', 'auto');
     return order;
   }
 
   public static pay(orderId: string, paymentMethod: string): boolean {
-    return OrderManager.updateStatus(orderId, OrderStatus.TO_SHIP, paymentMethod);
+    return paymentMethod.trim().length > 0 &&
+      OrderManager.updateStatus(orderId, OrderStatus.PENDING_PAYMENT, OrderStatus.TO_SHIP, paymentMethod);
   }
 
   public static ship(orderId: string): boolean {
-    return OrderManager.updateStatus(orderId, OrderStatus.SHIPPED, '');
+    return OrderManager.updateStatus(orderId, OrderStatus.TO_SHIP, OrderStatus.SHIPPED, '');
   }
 
   public static complete(orderId: string): boolean {
-    return OrderManager.updateStatus(orderId, OrderStatus.COMPLETED, '');
+    return OrderManager.updateStatus(orderId, OrderStatus.SHIPPED, OrderStatus.COMPLETED, '');
   }
 
   public static statusLabel(status: OrderStatus): string {
@@ -127,13 +150,14 @@ export class OrderManager {
     return `${year}-${month}-${day} ${hour}:${minute}`;
   }
 
-  private static updateStatus(orderId: string, status: OrderStatus, paymentMethod: string): boolean {
+  private static updateStatus(orderId: string, expected: OrderStatus, status: OrderStatus,
+    paymentMethod: string): boolean {
     const current: OrderRecord[] = OrderManager.getOrders();
     const next: OrderRecord[] = [];
     let found: boolean = false;
     for (let index: number = 0; index < current.length; index++) {
       const order: OrderRecord = current[index];
-      if (order.id === orderId) {
+      if (!found && order.id === orderId && order.status === expected) {
         found = true;
         next.push({
           id: order.id,
@@ -142,6 +166,7 @@ export class OrderManager {
           items: order.items,
           totalAmount: order.totalAmount,
           address: order.address,
+          couponId: order.couponId,
           paymentMethod: paymentMethod.length > 0 ? paymentMethod : order.paymentMethod
         });
       } else {
@@ -180,7 +205,13 @@ export class OrderManager {
     const stamp: string = `${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}` +
       `${now.getDate().toString().padStart(2, '0')}${now.getHours().toString().padStart(2, '0')}` +
       `${now.getMinutes().toString().padStart(2, '0')}${now.getSeconds().toString().padStart(2, '0')}`;
-    return `ARK${stamp}`;
+    const base: string = `ARK${stamp}`;
+    let id: string = base;
+    let suffix: number = 1;
+    while (OrderManager.getOrder(id) !== undefined) {
+      id = `${base}-${suffix++}`;
+    }
+    return id;
   }
 
   private static initialOrders(): OrderRecord[] {

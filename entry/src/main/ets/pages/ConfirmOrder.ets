@@ -1,21 +1,26 @@
+import { openPage } from '../common/OpenPage';
 import { router } from '@kit.ArkUI';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import { CartItem, CartManager } from '../viewmodel/CartManager';
-import { DEFAULT_SHIPPING_ADDRESS } from '../viewmodel/Order';
+import { AddressBook, SavedAddress } from '../viewmodel/AddressBook';
 import { ACTIVE_ORDER_ID_KEY, OrderManager } from '../viewmodel/OrderManager';
 
 @Entry
 @Component
 struct ConfirmOrder {
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
-  @StorageLink('profileNickname') profileNickname: string = '林小满';
+  @StorageLink('couponChoice') couponChoice: string = 'auto';
+  @State address: SavedAddress | undefined = undefined;
+  @State submittedTotal: number = 0;
   @State items: CartItem[] = [];
   @State subtotal: number = 0;
   @State isSubmitting: boolean = false;
   @State createdOrderId: string = '';
 
   aboutToAppear(): void {
+    AppStorage.setOrCreate<string>('checkoutAddressId', '');
+    this.address = AddressBook.current();
     this.items = CartManager.getItems().filter((item: CartItem) => item.selected);
     let total: number = 0;
     for (let index: number = 0; index < this.items.length; index++) {
@@ -25,8 +30,17 @@ struct ConfirmOrder {
   }
 
   onPageShow(): void {
-    if (this.createdOrderId.length > 0) {
+    if (this.createdOrderId) {
       this.isSubmitting = false;
+    } else {
+      this.address = AddressBook.current();
+      AppStorage.setOrCreate<string>('checkoutAddressId', this.address?.id ?? '');
+    }
+  }
+
+  private chooseAddress(): void {
+    if (!this.createdOrderId) {
+      openPage(this.getUIContext(), { url: 'pages/AddressList', params: { choosing: true } });
     }
   }
 
@@ -35,11 +49,11 @@ struct ConfirmOrder {
   }
 
   private discount(): number {
-    return this.subtotal >= 1000 ? 120 : 0;
+    return this.subtotal - this.payableTotal();
   }
 
   private payableTotal(): number {
-    return Math.max(0, this.subtotal - this.discount());
+    return this.createdOrderId ? this.submittedTotal : CartManager.payableTotal(this.subtotal, this.couponChoice);
   }
 
   private itemCount(): number {
@@ -54,7 +68,7 @@ struct ConfirmOrder {
     if (this.isSubmitting) {
       return '提交中...';
     }
-    return this.createdOrderId.length > 0 ? '继续支付' : '提交订单';
+    return this.createdOrderId ? '继续支付' : (this.address ? '提交订单' : '选择地址');
   }
 
   private showToast(message: string): void {
@@ -91,14 +105,21 @@ struct ConfirmOrder {
       this.openPayment(this.createdOrderId);
       return;
     }
-    if (this.items.length === 0) {
+    if (!this.address) {
+      this.chooseAddress();
       return;
     }
     this.isSubmitting = true;
-    const order = OrderManager.createPendingOrder(this.items, this.payableTotal());
+    this.submittedTotal = this.payableTotal();
+    const order = OrderManager.createPendingOrder(this.items, this.submittedTotal, this.couponChoice);
+    if (order === undefined) {
+      this.isSubmitting = false;
+      this.showToast('商品或金额已变化，请返回购物车重新确认');
+      this.getUIContext().getRouter().back();
+      return;
+    }
     this.createdOrderId = order.id;
     AppStorage.setOrCreate<string>(ACTIVE_ORDER_ID_KEY, order.id);
-    CartManager.removeSelected();
     this.openPayment(order.id);
   }
 
@@ -213,23 +234,30 @@ struct ConfirmOrder {
                 .fontColor([this.theme().brandDeep])
               Column({ space: 4 }) {
                 Row({ space: 8 }) {
-                  Text(this.profileNickname)
+                  Text(this.address?.receiver ?? '请选择收货地址')
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .layoutWeight(1)
                     .fontSize(13)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.theme().ink)
-                  Text(DEFAULT_SHIPPING_ADDRESS.phone)
+                  Text(this.address?.phone ?? '')
                     .fontSize(12)
                     .fontColor(this.theme().muted)
                 }
-                Text(DEFAULT_SHIPPING_ADDRESS.address)
+                Text(this.address?.address ?? '添加地址后即可提交订单')
                   .fontSize(12)
                   .fontColor(this.theme().textSecondary)
                   .lineHeight(18)
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Start)
+              if (!this.createdOrderId) {
+                SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([this.theme().muted])
+              }
             }
             .width('100%')
+            .onClick(() => this.chooseAddress())
             .padding(12)
             .margin({ top: 14 })
             .backgroundColor(this.theme().sunken)
@@ -238,7 +266,7 @@ struct ConfirmOrder {
             Column() {
               ForEach(this.items, (item: CartItem, index: number) => {
                 this.itemRow(item, index)
-              }, (item: CartItem) => `checkout-${item.productId}`)
+              }, (item: CartItem) => `checkout-${item.productId}-${item.spec}`)
             }
             .width('100%')
             .margin({ top: 14 })
@@ -259,17 +287,21 @@ struct ConfirmOrder {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().ink)
               }
-              if (this.discount() > 0) {
-                Row() {
-                  Text('优惠')
-                    .layoutWeight(1)
-                    .fontSize(12)
-                    .fontColor(this.theme().textSecondary)
-                  Text(`-¥${this.discount().toString()}`)
-                    .fontSize(13)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(this.theme().brandDeep)
+              if (!this.createdOrderId || this.discount() > 0) {
+                Row({ space: 6 }) {
+                  Text('优惠券').layoutWeight(1).fontSize(12).fontColor(this.theme().textSecondary)
+                  Text(this.discount() > 0 ? `-¥${this.discount()}` : '未使用')
+                    .fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.theme().brandDeep)
+                  if (!this.createdOrderId) {
+                    SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([this.theme().muted])
+                  }
                 }
+                .height(44)
+                .onClick(() => {
+                  if (!this.createdOrderId) {
+                    openPage(this.getUIContext(), { url: 'pages/Coupons', params: { choosing: true } });
+                  }
+                })
               }
               Row() {
                 Text('运费')

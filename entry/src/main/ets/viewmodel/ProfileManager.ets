@@ -4,11 +4,6 @@ export const PROFILE_AVATAR_INDEX_KEY: string = 'profileAvatarIndex';
 export const PROFILE_AVATARS: string[] = ['林', '山', '云', '木', '禾', '川'];
 
 export class ProfileManager {
-  public static initialize(): void {
-    AppStorage.setOrCreate<string>(PROFILE_NICKNAME_KEY, '林小满');
-    AppStorage.setOrCreate<number>(PROFILE_AVATAR_INDEX_KEY, 0);
-  }
-
   public static save(nickname: string, avatarIndex: number): void {
     const safeIndex: number = Math.max(0, Math.min(PROFILE_AVATARS.length - 1, avatarIndex));
     AppStorage.set<string>(PROFILE_NICKNAME_KEY, nickname);

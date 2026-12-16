@@ -1,13 +1,17 @@
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import { BrowseHistoryManager } from '../viewmodel/BrowseHistoryManager';
-import { CartManager } from '../viewmodel/CartManager';
+import { variantSheet } from '../components/VariantPicker';
 import { FavoriteManager } from '../viewmodel/FavoriteManager';
 import { MOCK_PRODUCTS } from '../viewmodel/MockData';
 import { Product } from '../viewmodel/Product';
+import { contentFor, priceFor, specsFor } from '../viewmodel/ProductContent';
+import { GoodsCard } from '../components/GoodsCard';
+import { AddressBook } from '../viewmodel/AddressBook';
 
 class DetailParams {
   public productId: string = '';
+  public spec: string = '';
   public sourceTab: string = 'home';
 }
 
@@ -16,11 +20,11 @@ class DetailParams {
 struct Detail {
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
   @StorageLink('cartTotalCount') cartTotalCount: number = 0;
-  @StorageLink('cartRevision') @Watch('onCartRevisionChanged') cartRevision: number = 0;
   @StorageLink('favoriteRevision') @Watch('onFavoriteRevisionChanged') favoriteRevision: number = 0;
   @State product: Product = MOCK_PRODUCTS[4];
   @State quantity: number = 1;
-  @State addedToCart: boolean = false;
+  @State showPicker: boolean = false;
+  @State selectedSpec: string = '';
   @State isFavorite: boolean = false;
   @State sourceTab: string = 'home';
 
@@ -34,33 +38,19 @@ struct Detail {
       this.sourceTab = params.sourceTab;
       const found: Product | undefined = this.findProduct(params.productId);
       if (found !== undefined) {
+        if (this.product.id !== found.id || !this.selectedSpec) {
+          this.selectedSpec = params.spec || specsFor(found)[0];
+          this.quantity = 1;
+        }
         this.product = found;
       }
     }
-    this.syncAddedState();
     this.syncFavoriteState();
     BrowseHistoryManager.record(this.product.id);
   }
 
-  onCartRevisionChanged(): void {
-    this.syncAddedState();
-  }
-
   onFavoriteRevisionChanged(): void {
     this.syncFavoriteState();
-  }
-
-  private syncAddedState(): void {
-    const items = CartManager.getItems();
-    const productId: string = this.product.id;
-    let found: boolean = false;
-    for (let index: number = 0; index < items.length; index++) {
-      if (items[index].productId === productId) {
-        found = true;
-        break;
-      }
-    }
-    this.addedToCart = found;
   }
 
   private syncFavoriteState(): void {
@@ -74,17 +64,6 @@ struct Detail {
       }
     }
     return undefined;
-  }
-
-  private galleryImages(): string[] {
-    const images: string[] = [this.product.image];
-    for (let index: number = 0; index < MOCK_PRODUCTS.length && images.length < 5; index++) {
-      const image: string = MOCK_PRODUCTS[index].image;
-      if (images.indexOf(image) < 0) {
-        images.push(image);
-      }
-    }
-    return images;
   }
 
   private formatPrice(price: number): string {
@@ -122,14 +101,6 @@ struct Detail {
   private openCart(): void {
     AppStorage.setOrCreate<number>('mainTabIndex', 2);
     this.getUIContext().getRouter().back({ url: 'pages/Index' });
-  }
-
-  private addToCart(): void {
-    const added: boolean = CartManager.addProduct(this.product, this.quantity);
-    if (added) {
-      this.addedToCart = true;
-    }
-    this.showToast(added ? '添加成功' : '该商品最多加入 100 件');
   }
 
   private toggleFavorite(): void {
@@ -181,6 +152,57 @@ struct Detail {
     .justifyContent(FlexAlign.Center)
   }
 
+  private related(): Product[] {
+    const candidates = MOCK_PRODUCTS.filter((item: Product) =>
+      item.categoryId === this.product.categoryId && item.title !== this.product.title);
+    return candidates.filter((item: Product, index: number) =>
+      candidates.findIndex((other: Product) => other.title === item.title) === index).slice(0, 2);
+  }
+
+  @Builder
+  private productInfo() {
+    Column({ space: 12 }) {
+      Text('商品介绍')
+        .fontSize(20).fontFamily(DISPLAY_FONT_FAMILY).fontColor(this.theme().ink)
+      Text(contentFor(this.product).intro)
+        .fontSize(14).lineHeight(23).fontColor(this.theme().textBody)
+      Divider().color(this.theme().line)
+      Row({ space: 18 }) {
+        Text('品类').fontSize(13).fontColor(this.theme().muted)
+        Text(this.product.category === this.product.subcategory ? this.product.category :
+          `${this.product.category} · ${this.product.subcategory}`)
+          .layoutWeight(1).fontSize(14).fontColor(this.theme().ink)
+      }
+      Row({ space: 18 }) {
+        Text('配送').fontSize(13).fontColor(this.theme().muted)
+        Text(AddressBook.entries()[0]?.address ?? '结算时填写收货地址')
+          .layoutWeight(1).fontSize(14).lineHeight(21).fontColor(this.theme().ink)
+      }
+      if (contentFor(this.product).review.length > 0) {
+        Divider().color(this.theme().line)
+        Row() {
+          Text('商品评价').layoutWeight(1).fontSize(20).fontFamily(DISPLAY_FONT_FAMILY).fontColor(this.theme().ink)
+          Text(`${this.product.rating} 分`).fontSize(15).fontWeight(FontWeight.Bold).fontColor(this.theme().brandDeep)
+        }
+        Text(contentFor(this.product).review).fontSize(14).lineHeight(22).fontColor(this.theme().textBody)
+        Text('示例评价').fontSize(11).fontColor(this.theme().muted)
+      }
+    }
+    .width('100%').padding(16).alignItems(HorizontalAlign.Start)
+    .backgroundColor(this.theme().surface).borderRadius(14)
+    .borderWidth(1).borderColor(this.theme().line)
+  }
+
+  @Builder
+  private picker() {
+    variantSheet(this.product, this.selectedSpec, this.quantity, (spec: string, quantity: number) => {
+      this.selectedSpec = spec;
+      this.quantity = quantity;
+      this.showPicker = false;
+      this.showToast('已加入购物车');
+    })
+  }
+
   @Builder
   private buyBar() {
     Row({ space: 10 }) {
@@ -219,20 +241,21 @@ struct Detail {
       }
 
       Row() {
-        Text(this.addedToCart ? '已加入购物车' : '加入购物车')
+        Text('加入购物车')
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.addedToCart ? this.theme().brandDeep : this.theme().onBrand)
+          .fontColor(this.theme().onBrand)
       }
       .layoutWeight(1)
       .height(52)
       .justifyContent(FlexAlign.Center)
-      .backgroundColor(this.addedToCart ? this.theme().brandSoft : this.theme().brandDeep)
-      .borderWidth(this.addedToCart ? 1 : 0)
-      .borderColor(this.theme().brand)
+      .backgroundColor(this.theme().brandDeep)
       .borderRadius(26)
+      .bindSheet($$this.showPicker, this.picker(), {
+        height: 420, backgroundColor: this.theme().surface, dragBar: true, showClose: true
+      })
       .onClick(() => {
-        this.addToCart();
+        this.showPicker = true;
       })
     }
     .width('100%')
@@ -282,26 +305,13 @@ struct Detail {
           .alignItems(VerticalAlign.Center)
 
           Column() {
-            Swiper() {
-              ForEach(this.galleryImages(), (image: string) => {
-                Image($rawfile(image))
-                  .width('100%')
-                  .height('100%')
-                  .objectFit(ImageFit.Cover)
-              }, (image: string, index: number) => `${image}-${index}`)
-            }
-            .width('100%')
-            .height(350)
-            .indicator(new DotIndicator()
-              .bottom(8)
-              .itemWidth(5)
-              .itemHeight(5)
-              .selectedItemWidth(14)
-              .selectedItemHeight(5)
-              .color(this.theme().track)
-              .selectedColor(this.theme().brandDeep))
-            .borderRadius(16)
-            .clip(true)
+            Image($rawfile(this.product.image))
+              .width('100%')
+              .aspectRatio(1)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(16)
+              .clip(true)
+              .accessibilityText(this.product.title)
           }
           .width('100%')
           .padding({ left: 20, right: 20 })
@@ -314,24 +324,23 @@ struct Detail {
                   .fontSize(15)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().brandDeep)
-                Span(this.formatPrice(this.product.price))
+                Span(this.formatPrice(priceFor(this.product, this.selectedSpec)))
                   .fontSize(34)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().brandDeep)
               }
 
-              Text(`¥${this.formatPrice(this.product.originalPrice)}`)
-                .fontSize(12)
-                .fontColor(this.theme().muted)
-                .decoration({
-                  type: TextDecorationType.LineThrough,
-                  color: this.theme().muted
-                })
+              if (priceFor(this.product, this.selectedSpec) === this.product.price) {
+                Text(`¥${this.formatPrice(this.product.originalPrice)}`)
+                  .fontSize(12)
+                  .fontColor(this.theme().muted)
+                  .decoration({ type: TextDecorationType.LineThrough, color: this.theme().muted })
 
-              Text(this.product.discount.length > 0 ? this.product.discount : '限时价')
-                .fontSize(12)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme().brandDeep)
+                Text(this.product.discount.length > 0 ? this.product.discount : '限时价')
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().brandDeep)
+              }
             }
             .width('100%')
             .alignItems(VerticalAlign.Bottom)
@@ -343,6 +352,13 @@ struct Detail {
               .fontWeight(FontWeight.Normal)
               .fontColor(this.theme().ink)
               .fontFamily(DISPLAY_FONT_FAMILY)
+
+            Row({ space: 6 }) {
+              Text(`已选  ${this.selectedSpec}`).fontSize(13).fontColor(this.theme().brandDeep)
+              SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(12).fontColor([this.theme().brandDeep])
+            }
+            .height(42)
+            .onClick(() => { this.showPicker = true; })
 
             Text(`${this.product.category} · ${this.product.rating} 分 · ${this.product.salesText}`)
               .width('100%')
@@ -436,21 +452,24 @@ struct Detail {
           .padding({ left: 20, right: 20 })
           .margin({ top: 14 })
 
-          Row() {
-            Row() {
-              Text('顺丰包邮 · 上海市徐汇区预计 12 月 5 日送达')
-                .fontSize(12)
-                .fontColor(this.theme().textBody)
+          Column({ space: 14 }) {
+            this.productInfo()
+            if (this.related().length > 0) {
+              Text('同类推荐').fontSize(21).fontFamily(DISPLAY_FONT_FAMILY)
+                .fontColor(this.theme().ink).margin({ top: 6 })
+              GridRow({ columns: 2, gutter: 12 }) {
+                ForEach(this.related(), (product: Product) => {
+                  GridCol() {
+                    GoodsCard({ product: product, sourceTab: 'related' })
+                  }
+                }, (product: Product) => product.id)
+              }
             }
-            .width('100%')
-            .height(44)
-            .padding({ left: 14, right: 14 })
-            .backgroundColor(this.theme().brandSoft)
-            .borderRadius(12)
           }
           .width('100%')
+          .alignItems(HorizontalAlign.Start)
           .padding({ left: 20, right: 20 })
-          .margin({ top: 14, bottom: 16 })
+          .margin({ top: 14, bottom: 20 })
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)

@@ -1,7 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { ThemeColors, resolveTheme } from '../common/Theme';
-import { DISPLAY_FONT_FAMILY } from '../common/Typography';
-import { CartManager } from '../viewmodel/CartManager';
+import { variantSheet } from './VariantPicker';
 import { FavoriteManager } from '../viewmodel/FavoriteManager';
 import { EMPTY_PRODUCT, Product } from '../viewmodel/Product';
 
@@ -14,6 +13,8 @@ export struct GoodsCard {
   @Prop sourceTab: string = 'home';
   @Prop favoriteAction: boolean = false;
   @StorageLink('isDarkMode') isDarkMode: boolean = false;
+
+  @State showPicker: boolean = false;
 
   private theme(): ThemeColors {
     return resolveTheme(this.isDarkMode);
@@ -34,22 +35,19 @@ export struct GoodsCard {
         productId: this.product.id,
         sourceTab: this.sourceTab
       }
-    }, router.RouterMode.Single, (error) => {
+    }, this.sourceTab === 'related' ? router.RouterMode.Standard : router.RouterMode.Single, (error) => {
       if (error) {
         console.error(`Failed to open detail: ${error.code} ${error.message}`);
       }
     });
   }
 
-  private addToCart(): void {
-    const added: boolean = CartManager.addProduct(this.product, 1);
-    try {
-      this.getUIContext().getPromptAction().showToast({
-        message: added ? '添加成功' : '该商品最多加入 100 件'
-      });
-    } catch (error) {
-      console.error(`Failed to show toast: ${JSON.stringify(error)}`);
-    }
+  @Builder
+  private picker() {
+    variantSheet(this.product, '', 1, () => {
+      this.showPicker = false;
+      this.getUIContext().getPromptAction().showToast({ message: '已加入购物车' });
+    })
   }
 
   private removeFavorite(): void {
@@ -92,7 +90,8 @@ export struct GoodsCard {
         }
       }
       .width('100%')
-      .height(this.flashMode ? 104 : (this.compact ? 120 : 132))
+      .height(this.compact ? 120 : undefined)
+      .aspectRatio(this.compact ? undefined : 1)
       .backgroundColor(this.theme().sand)
       .clip(true)
       .onClick(() => {
@@ -102,11 +101,10 @@ export struct GoodsCard {
       Text(this.product.title)
         .width('100%')
         .padding({ left: this.flashMode ? 10 : 12, right: this.flashMode ? 10 : 12 })
-        .margin({ top: this.flashMode ? 6 : (this.compact ? 6 : 7) })
-        .fontSize(12)
-        .fontWeight(FontWeight.Normal)
+        .margin({ top: this.compact ? 6 : 10 })
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.theme().ink)
-        .fontFamily(DISPLAY_FONT_FAMILY)
         .lineHeight(17)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -165,74 +163,86 @@ export struct GoodsCard {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme().brandDeep)
       } else {
-        Text(`${this.product.category} · ${this.product.rating} 分 · ${this.product.salesText}`)
+        Text(this.compact ? `${this.product.rating} 分 · ${this.product.salesText}` :
+          `${this.product.category} · ${this.product.rating} 分 · ${this.product.salesText}`)
           .width('100%')
           .padding({ left: 12, right: 12 })
           .margin({ top: 2 })
-          .fontSize(9)
+          .fontSize(10)
           .lineHeight(13)
           .fontColor(this.theme().muted)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
         Row() {
-          Text() {
-            Span('¥')
-              .fontSize(12)
+          if (this.compact) {
+            Text(`¥${this.formatPrice(this.product.price)}`)
+              .layoutWeight(1)
+              .maxLines(1)
+              .minFontSize(10)
+              .maxFontSize(17)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme().brandDeep)
-            Span(this.formatPrice(this.product.price))
-              .fontSize(17)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.theme().brandDeep)
-          }
-
-          Blank()
-
-          Row() {
-            if (this.favoriteAction) {
-              SymbolGlyph($r('sys.symbol.heart_fill'))
-                .fontSize(17)
-                .fontColor([this.theme().brandDeep])
-            } else {
-              Text('+')
-                .fontSize(18)
-                .fontWeight(FontWeight.Medium)
+          } else {
+            Text() {
+              Span('¥')
+                .fontSize(12)
+                .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().brandDeep)
-                .lineHeight(20)
+              Span(this.formatPrice(this.product.price))
+                .fontSize(17)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme().brandDeep)
             }
+            Blank()
           }
-          .width(28)
-          .height(28)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor(this.theme().brandSoft)
-          .borderRadius(14)
+
+          Stack({ alignContent: Alignment.Center }) {
+            Row() {
+              if (this.favoriteAction) {
+                SymbolGlyph($r('sys.symbol.heart_fill'))
+                  .fontSize(17)
+                  .fontColor([this.theme().brandDeep])
+              } else {
+                Text('+')
+                  .fontSize(18)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.theme().brandDeep)
+                  .lineHeight(20)
+              }
+            }
+            .width(this.compact ? 28 : 32)
+            .height(this.compact ? 28 : 32)
+            .justifyContent(FlexAlign.Center)
+            .backgroundColor(this.theme().brandSoft)
+            .borderRadius(16)
+          }
+          .width(44)
+          .height(44)
+          .bindSheet($$this.showPicker, this.picker(), {
+            height: 420, backgroundColor: this.theme().surface, dragBar: true, showClose: true
+          })
           .accessibilityText(this.favoriteAction ? '取消收藏' : '加入购物车')
           .onClick(() => {
             if (this.favoriteAction) {
               this.removeFavorite();
             } else {
-              this.addToCart();
+              this.showPicker = true;
             }
           })
         }
         .width('100%')
-        .padding({ left: 12, right: 10 })
-        .margin({ top: 5 })
+        .padding({ left: this.compact ? 8 : 12, right: this.compact ? 2 : 6 })
         .alignItems(VerticalAlign.Center)
       }
     }
     .width('100%')
-    .height(this.flashMode ? 190 : (this.compact ? 202 : 214))
+    .height(this.compact ? 206 : undefined)
+    .padding({ bottom: this.flashMode ? 10 : (this.compact ? 0 : 6) })
     .backgroundColor(this.theme().surface)
     .borderWidth(1)
     .borderColor(this.theme().line)
     .borderRadius(14)
     .clip(true)
-    .shadow({
-      radius: this.flashMode ? 8 : 12,
-      color: this.theme().shadow,
-      offsetY: 4
-    })
   }
 }

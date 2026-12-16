@@ -1,7 +1,8 @@
 import { GoodsCard } from '../components/GoodsCard';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
-import { MOCK_PRODUCTS } from '../viewmodel/MockData';
+import { catalogProducts, SortMode } from '../viewmodel/Catalog';
+import { ChoiceBar } from '../components/MallControls';
 import { Product } from '../viewmodel/Product';
 import { ProductDataSource } from '../viewmodel/ProductDataSource';
 
@@ -16,6 +17,8 @@ export struct CategoryPage {
   @StorageLink('categorySelectedId')
   @Watch('onSelectedCategoryChanged')
   selectedCategoryId: string = 'all';
+  @StorageLink('categoryQuery') @Watch('onSelectedCategoryChanged') query: string = '';
+  @StorageLink('categorySort') @Watch('onSelectedCategoryChanged') sortMode: number = SortMode.DEFAULT;
   @State filteredCount: number = 0;
   @State isRefreshing: boolean = false;
   @State isInitialLoading: boolean = false;
@@ -29,6 +32,7 @@ export struct CategoryPage {
   private productDataSource: ProductDataSource = new ProductDataSource([]);
   private allFilteredProducts: Product[] = [];
   private categoryScroller: Scroller = new Scroller();
+  private loadTimer: number = -1;
 
   private categories: CategoryEntry[] = [
     { id: 'all', label: '全部分类' },
@@ -47,10 +51,17 @@ export struct CategoryPage {
     if (!this.isValidCategory(this.selectedCategoryId)) {
       this.selectedCategoryId = 'all';
     }
-    this.loadInitialCategory();
-    setTimeout(() => {
-      this.restoreScrollPosition();
-    }, 80);
+    if (AppStorage.get<string>('loadedCategoryId') === this.selectedCategoryId &&
+      AppStorage.get<string>('loadedCategoryQuery') === this.query) {
+      this.applyFilter(AppStorage.get<number>('categoryLoadedCount') ?? 10);
+    } else {
+      AppStorage.setOrCreate<number>('categoryScrollOffset', 0);
+      this.loadInitialCategory();
+    }
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.loadTimer);
   }
 
   onSelectedCategoryChanged(): void {
@@ -58,6 +69,12 @@ export struct CategoryPage {
       this.selectedCategoryId = 'all';
       return;
     }
+    clearTimeout(this.loadTimer);
+    this.isInitialLoading = false;
+    this.initialLoadFailed = false;
+    this.isRefreshing = false;
+    this.refreshFailed = false;
+    this.isLoadingMore = false;
     AppStorage.setOrCreate<number>('categoryScrollOffset', 0);
     this.applyFilter();
     setTimeout(() => {
@@ -95,17 +112,20 @@ export struct CategoryPage {
     return '分类';
   }
 
-  private applyFilter(): void {
-    const categoryId: string = this.selectedCategoryId;
-    let result: Product[] = MOCK_PRODUCTS.filter((product: Product) => {
-      return categoryId === 'all' || product.categoryId === categoryId;
-    });
+  private applyFilter(count: number = 10): void {
+    this.allFilteredProducts = catalogProducts(this.selectedCategoryId, this.query, this.sortMode);
+    this.filteredCount = this.allFilteredProducts.length;
+    this.showProducts(count);
+  }
 
-    this.allFilteredProducts = result;
-    this.filteredCount = result.length;
-    this.loadedCount = Math.min(10, result.length);
-    this.productDataSource.replaceAll(result.slice(0, this.loadedCount));
+  private showProducts(count: number): void {
+    this.loadMoreFailed = false;
+    this.loadedCount = Math.min(count, this.filteredCount);
+    this.productDataSource.replaceAll(this.allFilteredProducts.slice(0, this.loadedCount));
     this.hasMoreProducts = this.loadedCount < this.filteredCount;
+    AppStorage.setOrCreate<string>('loadedCategoryId', this.selectedCategoryId);
+    AppStorage.setOrCreate<string>('loadedCategoryQuery', this.query);
+    AppStorage.setOrCreate<number>('categoryLoadedCount', this.loadedCount);
   }
 
   private selectCategory(categoryId: string): void {
@@ -119,10 +139,11 @@ export struct CategoryPage {
     if (this.isInitialLoading && !this.initialLoadFailed) {
       return;
     }
+    const retry: boolean = this.initialLoadFailed;
     this.isInitialLoading = true;
     this.initialLoadFailed = false;
-    setTimeout(() => {
-      if (Math.random() < 0.2) {
+    this.loadTimer = setTimeout(() => {
+      if (!retry && Math.random() < 0.2) {
         this.isInitialLoading = false;
         this.initialLoadFailed = true;
         return;
@@ -133,23 +154,21 @@ export struct CategoryPage {
   }
 
   private refreshCategory(): void {
-    if (this.isRefreshing) {
+    if (this.isRefreshing || this.isInitialLoading || this.initialLoadFailed) {
       return;
     }
+    clearTimeout(this.loadTimer);
+    this.isLoadingMore = false;
+    const retry: boolean = this.refreshFailed;
     this.isRefreshing = true;
     this.refreshFailed = false;
-    setTimeout(() => {
-      if (Math.random() < 0.2) {
-        this.isRefreshing = false;
+    this.loadTimer = setTimeout(() => {
+      this.isRefreshing = false;
+      if (!retry && Math.random() < 0.2) {
         this.refreshFailed = true;
         return;
       }
-      this.productDataSource.replaceAll([]);
-      this.filteredCount = 0;
-      setTimeout(() => {
-        this.applyFilter();
-        this.isRefreshing = false;
-      }, 50);
+      this.applyFilter();
     }, 1000);
   }
 
@@ -158,7 +177,7 @@ export struct CategoryPage {
       return 0;
     }
     const rows: number = Math.ceil(this.loadedCount / 2);
-    return rows * 202 + (rows - 1) * 12;
+    return rows * 206 + (rows - 1) * 12;
   }
 
   private loadMoreCategory(): void {
@@ -166,19 +185,16 @@ export struct CategoryPage {
       this.initialLoadFailed || this.isRefreshing) {
       return;
     }
+    const retry: boolean = this.loadMoreFailed;
     this.isLoadingMore = true;
     this.loadMoreFailed = false;
-    setTimeout(() => {
-      if (Math.random() < 0.2) {
-        this.isLoadingMore = false;
+    this.loadTimer = setTimeout(() => {
+      this.isLoadingMore = false;
+      if (!retry && Math.random() < 0.2) {
         this.loadMoreFailed = true;
         return;
       }
-      const nextCount: number = Math.min(this.filteredCount, this.loadedCount + 10);
-      this.loadedCount = nextCount;
-      this.productDataSource.replaceAll(this.allFilteredProducts.slice(0, nextCount));
-      this.hasMoreProducts = nextCount < this.filteredCount;
-      this.isLoadingMore = false;
+      this.showProducts(this.loadedCount + 10);
     }, 700);
   }
 
@@ -336,6 +352,9 @@ export struct CategoryPage {
         .borderColor(this.theme().edge)
         .borderRadius(12)
         .accessibilityText('搜索商品')
+        .onClick(() => {
+          this.getUIContext().getFocusController().requestFocus('categorySearch');
+        })
       }
       .width('100%')
       .height(64)
@@ -347,12 +366,19 @@ export struct CategoryPage {
           SymbolGlyph($r('sys.symbol.magnifyingglass'))
             .fontSize(18)
             .fontColor([this.theme().ink])
-          Text(`在${this.currentCategoryLabel()}中搜索`)
+          TextInput({ text: this.query, placeholder: `在${this.currentCategoryLabel()}中搜索` })
+            .id('categorySearch')
             .layoutWeight(1)
+            .height(40)
+            .padding(0)
+            .backgroundColor(Color.Transparent)
             .fontSize(13)
-            .fontColor(this.theme().muted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .fontColor(this.theme().ink)
+            .placeholderColor(this.theme().muted)
+            .enterKeyType(EnterKeyType.Search)
+            .onChange((value: string) => {
+              this.query = value;
+            })
           Row() {
             SymbolGlyph($r('sys.symbol.qrcode'))
               .fontSize(17)
@@ -418,6 +444,14 @@ export struct CategoryPage {
             .width('100%')
             .height(38)
 
+            ChoiceBar({
+              options: ['综合', '销量', this.sortMode === SortMode.PRICE_DESC ? '价格 ↓' : '价格 ↑'],
+              active: Math.min(this.sortMode, 2),
+              onSelect: (index: number) => {
+                this.sortMode = index === 2 && this.sortMode === SortMode.PRICE_ASC ? SortMode.PRICE_DESC : index;
+              }
+            })
+
             if (this.refreshFailed) {
               this.refreshFailedBanner()
             }
@@ -432,7 +466,7 @@ export struct CategoryPage {
                       sourceTab: 'category'
                     })
                   }
-                  .height(202)
+                  .height(206)
                 }, (product: Product) => `category-${product.id}`)
               }
               .width('100%')
@@ -446,7 +480,7 @@ export struct CategoryPage {
               .enableScrollInteraction(false)
               .cachedCount(4)
               .margin({ top: 12 })
-            } else {
+            } else if (!this.initialLoadFailed && !this.isInitialLoading) {
               Column({ space: 8 }) {
                 SymbolGlyph($r('sys.symbol.bag'))
                   .fontSize(28)
@@ -455,7 +489,7 @@ export struct CategoryPage {
                   .fontSize(14)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().ink)
-                Text('试试切换其他分类')
+                Text(this.query.trim().length > 0 ? '试试其他关键词或分类' : '试试切换其他分类')
                   .fontSize(11)
                   .fontColor(this.theme().muted)
               }
@@ -485,6 +519,8 @@ export struct CategoryPage {
             .height(44)
             .justifyContent(FlexAlign.Center)
             .margin({ top: 18, bottom: 12 })
+            .visibility(this.initialLoadFailed || this.isInitialLoading || this.filteredCount === 0 ?
+              Visibility.None : Visibility.Visible)
             .borderWidth(1)
             .borderColor(this.theme().line)
             .borderRadius(10)
@@ -504,7 +540,9 @@ export struct CategoryPage {
           .edgeEffect(EdgeEffect.Spring)
           .backgroundColor(this.theme().pageBackground)
           .onReachEnd(() => {
-            this.loadMoreCategory();
+            if (!this.loadMoreFailed) {
+              this.loadMoreCategory();
+            }
           })
           .onDidScroll((_offset: number, _state: ScrollState) => {
             AppStorage.setOrCreate<number>('categoryScrollOffset', this.categoryScroller.currentOffset().yOffset);

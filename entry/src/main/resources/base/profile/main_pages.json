@@ -1,6 +1,13 @@
 {
   "src": [
     "pages/Index",
+    "pages/AddressList",
+    "pages/AddressEdit",
+    "pages/Coupons",
+    "pages/ProductSearch",
+    "pages/Messages",
+    "pages/FlashSale",
+    "pages/Ranking",
     "pages/Settings",
     "pages/Detail",
     "pages/ProfileEdit",

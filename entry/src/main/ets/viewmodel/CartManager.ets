@@ -1,5 +1,7 @@
 import { MOCK_PRODUCTS } from './MockData';
+import { CouponWallet } from './CouponWallet';
 import { Product } from './Product';
+import { priceFor, specsFor } from './ProductContent';
 
 export interface CartItem {
   productId: string;
@@ -24,6 +26,19 @@ export const CART_ITEMS_JSON_KEY: string = 'cartItemsJson';
 export class CartManager {
   public static initialize(): void {
     const restoredItems: CartItem[] = CartManager.restoreItems();
+    for (const item of restoredItems) {
+      const product = CartManager.findProduct(item.productId);
+      if (product !== undefined) {
+        item.image = product.image;
+        item.title = product.title;
+        const specs = specsFor(product);
+        // 旧版只保存了默认型号的描述，可能是品类名或旧版文案。
+        if (!specs.includes(item.spec)) {
+          item.spec = specs[0];
+        }
+        item.price = priceFor(product, item.spec);
+      }
+    }
     AppStorage.setOrCreate<CartItem[]>(CART_ITEMS_KEY, restoredItems);
     AppStorage.setOrCreate<string>(CART_ITEMS_JSON_KEY, JSON.stringify(restoredItems));
     AppStorage.setOrCreate<number>(CART_REVISION_KEY, 0);
@@ -40,20 +55,26 @@ export class CartManager {
     return items === undefined ? [] : items;
   }
 
-  public static addProduct(product: Product, quantity: number = 1): boolean {
-    const safeQuantity: number = Math.max(1, Math.min(100, Math.floor(quantity)));
+  public static addProduct(product: Product, quantity: number = 1, spec: string = ''): boolean {
+    const variant: string = spec || specsFor(product)[0];
+    if (!specsFor(product).includes(variant)) {
+      return false;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+      return false;
+    }
     const current: CartItem[] = CartManager.getItems();
-    const existingIndex: number = CartManager.findItemIndex(current, product.id);
+    const existingIndex: number = CartManager.findItemIndex(current, product.id, variant);
     const next: CartItem[] = [];
 
-    if (existingIndex >= 0 && current[existingIndex].quantity + safeQuantity > 100) {
+    if (CartManager.countFor(current, product.id) + quantity > 100) {
       return false;
     }
 
     for (let index: number = 0; index < current.length; index++) {
       const item: CartItem = current[index];
       if (index === existingIndex) {
-        next.push(CartManager.copyItem(item, item.quantity + safeQuantity, item.selected));
+        next.push(CartManager.copyItem(item, item.quantity + quantity, item.selected));
       } else {
         next.push(CartManager.copyItem(item, item.quantity, item.selected));
       }
@@ -63,11 +84,11 @@ export class CartManager {
       next.push({
         productId: product.id,
         title: product.title,
-        price: product.price,
+        price: priceFor(product, variant),
         image: product.image,
-        spec: CartManager.defaultSpec(product),
+        spec: variant,
         shop: 'ARKMALL 自营',
-        quantity: safeQuantity,
+        quantity: quantity,
         selected: true
       });
     }
@@ -76,58 +97,46 @@ export class CartManager {
     return true;
   }
 
-  public static removeProduct(productId: string): void {
+  public static removeProduct(productId: string, spec?: string): void {
     const current: CartItem[] = CartManager.getItems();
     const next: CartItem[] = [];
     for (let index: number = 0; index < current.length; index++) {
-      if (current[index].productId !== productId) {
+      if (current[index].productId !== productId || (spec !== undefined && current[index].spec !== spec)) {
         next.push(CartManager.copyItem(current[index], current[index].quantity, current[index].selected));
       }
     }
     CartManager.commit(next);
   }
 
-  public static updateQuantity(productId: string, quantity: number): void {
-    const safeQuantity: number = Math.max(1, Math.min(100, Math.floor(quantity)));
-    const current: CartItem[] = CartManager.getItems();
-    const next: CartItem[] = [];
-
-    for (let index: number = 0; index < current.length; index++) {
-      const item: CartItem = current[index];
-      next.push(CartManager.copyItem(
-        item,
-        item.productId === productId ? safeQuantity : item.quantity,
-        item.selected
-      ));
+  public static updateQuantity(productId: string, quantity: number, spec?: string): boolean {
+    const current = CartManager.getItems();
+    const index = CartManager.findItemIndex(current, productId, spec);
+    if (index < 0 || !Number.isInteger(quantity) || quantity < 1 ||
+      CartManager.countFor(current, productId) - current[index].quantity + quantity > 100) {
+      return false;
     }
+    const next = current.slice();
+    next[index] = CartManager.copyItem(current[index], quantity, current[index].selected);
     CartManager.commit(next);
+    return true;
   }
 
-  public static toggleSelected(productId: string): void {
-    const current: CartItem[] = CartManager.getItems();
-    let nextSelected: boolean = true;
-    for (let index: number = 0; index < current.length; index++) {
-      if (current[index].productId === productId) {
-        nextSelected = !current[index].selected;
-        break;
-      }
+  public static toggleSelected(productId: string, spec?: string): void {
+    const current = CartManager.getItems();
+    const index = CartManager.findItemIndex(current, productId, spec);
+    if (index >= 0) {
+      CartManager.setItemSelected(productId, !current[index].selected, spec);
     }
-    CartManager.setItemSelected(productId, nextSelected);
   }
 
-  public static setItemSelected(productId: string, selected: boolean): void {
-    const current: CartItem[] = CartManager.getItems();
-    const next: CartItem[] = [];
-
-    for (let index: number = 0; index < current.length; index++) {
-      const item: CartItem = current[index];
-      next.push(CartManager.copyItem(
-        item,
-        item.quantity,
-        item.productId === productId ? selected : item.selected
-      ));
+  public static setItemSelected(productId: string, selected: boolean, spec?: string): void {
+    const current = CartManager.getItems();
+    const index = CartManager.findItemIndex(current, productId, spec);
+    if (index >= 0) {
+      const next = current.slice();
+      next[index] = CartManager.copyItem(current[index], current[index].quantity, selected);
+      CartManager.commit(next);
     }
-    CartManager.commit(next);
   }
 
   public static setShopSelected(shop: string, selected: boolean): void {
@@ -173,16 +182,24 @@ export class CartManager {
     return AppStorage.get<number>(CART_SELECTED_TOTAL_KEY) ?? 0;
   }
 
+  public static discount(subtotal: number, choice: string = 'auto'): number {
+    return CouponWallet.eligible(subtotal, choice)?.amount ?? 0;
+  }
+
+  public static payableTotal(subtotal: number, choice: string = 'auto'): number {
+    return Math.max(0, subtotal - CartManager.discount(subtotal, choice));
+  }
+
   private static createInitialItems(): CartItem[] {
     const items: CartItem[] = [];
-    CartManager.appendInitialItem(items, 'p005', '1.8m 床 · 燕麦色', '云杉家居旗舰店', 1);
-    CartManager.appendInitialItem(items, 'p004', '暖白 · 含 5W 灯泡', '云杉家居旗舰店', 2);
-    CartManager.appendInitialItem(items, 'p009', '米白 · M 码', '山雾服饰', 1);
-    CartManager.appendInitialItem(items, 'p015', '燕麦 · L 码', '山雾服饰', 1);
+    CartManager.appendInitialItem(items, 'p005', '云杉家居旗舰店', 1);
+    CartManager.appendInitialItem(items, 'p004', '云杉家居旗舰店', 2);
+    CartManager.appendInitialItem(items, 'p009', '山雾服饰', 1);
+    CartManager.appendInitialItem(items, 'p015', '山雾服饰', 1);
     return items;
   }
 
-  private static appendInitialItem(items: CartItem[], productId: string, spec: string, shop: string,
+  private static appendInitialItem(items: CartItem[], productId: string, shop: string,
     quantity: number): void {
     const product: Product | undefined = CartManager.findProduct(productId);
     if (product !== undefined) {
@@ -191,7 +208,7 @@ export class CartManager {
         title: product.title,
         price: product.price,
         image: product.image,
-        spec: spec,
+        spec: specsFor(product)[0],
         shop: shop,
         quantity: quantity,
         selected: true
@@ -208,35 +225,19 @@ export class CartManager {
     return undefined;
   }
 
-  private static defaultSpec(product: Product): string {
-    switch (product.id) {
-      case 'p001':
-        return '8kg · 黑色';
-      case 'p002':
-        return '焦糖棕 · 中号';
-      case 'p003':
-        return '银色 · 40mm';
-      case 'p004':
-        return '暖白 · 含 5W 灯泡';
-      case 'p005':
-      case 'p007':
-        return '1.8m 床 · 燕麦色';
-      case 'p006':
-        return '白色 · 手冲壶套装';
-      case 'p008':
-        return '30ml · 琥珀色';
-      case 'p009':
-        return '米白 · M 码';
-      case 'p010':
-        return '燕麦色 · 均码';
-      default:
-        return product.subcategory.length > 0 ? product.subcategory : '默认规格';
+  private static countFor(items: CartItem[], productId: string): number {
+    let count: number = 0;
+    for (const item of items) {
+      if (item.productId === productId) {
+        count += item.quantity;
+      }
     }
+    return count;
   }
 
-  private static findItemIndex(items: CartItem[], productId: string): number {
+  private static findItemIndex(items: CartItem[], productId: string, spec?: string): number {
     for (let index: number = 0; index < items.length; index++) {
-      if (items[index].productId === productId) {
+      if (items[index].productId === productId && (spec === undefined || items[index].spec === spec)) {
         return index;
       }
     }

@@ -28,6 +28,7 @@ export interface OrderRecord {
   totalAmount: number;
   address: ShippingAddress;
   paymentMethod: string;
+  couponId?: string;
 }
 
 export const DEFAULT_SHIPPING_ADDRESS: ShippingAddress = {

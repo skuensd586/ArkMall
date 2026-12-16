@@ -23,7 +23,7 @@ struct ProfileEdit {
 
   private saveProfile(): void {
     const nickname: string = this.draftNickname;
-    if (nickname.length === 0) {
+    if (nickname.trim().length === 0 || this.visibleCharacterCount(nickname) === 0) {
       this.errorMessage = '昵称不能为空';
       return;
     }
@@ -198,12 +198,8 @@ struct ProfileEdit {
                 .fontColor(this.theme().ink)
                 .placeholderColor(this.theme().disabled)
                 .onChange((value: string) => {
-                  if (this.visibleCharacterCount(value) <= 7) {
-                    this.draftNickname = value;
-                    this.errorMessage = '';
-                  } else {
-                    this.errorMessage = '昵称最多输入 7 个可见字符';
-                  }
+                  this.draftNickname = value;
+                  this.errorMessage = this.visibleCharacterCount(value) > 7 ? '昵称最多输入 7 个可见字符' : '';
                 })
 
               Text(`${this.visibleCharacterCount(this.draftNickname)}/7`)
