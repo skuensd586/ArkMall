@@ -1,3 +1,4 @@
+import { detailImage, variantImage } from '../common/ProductPresentation';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
 import { BrowseHistoryManager } from '../viewmodel/BrowseHistoryManager';
@@ -23,6 +24,8 @@ struct Detail {
   @StorageLink('favoriteRevision') @Watch('onFavoriteRevisionChanged') favoriteRevision: number = 0;
   @State product: Product = MOCK_PRODUCTS[4];
   @State quantity: number = 1;
+  @State photoIndex: number = 0;
+  @State chooseOnly: boolean = false;
   @State showPicker: boolean = false;
   @State selectedSpec: string = '';
   @State isFavorite: boolean = false;
@@ -41,6 +44,7 @@ struct Detail {
         if (this.product.id !== found.id || !this.selectedSpec) {
           this.selectedSpec = params.spec || specsFor(found)[0];
           this.quantity = 1;
+          this.photoIndex = 0;
         }
         this.product = found;
       }
@@ -72,19 +76,6 @@ struct Detail {
       return value;
     }
     return `${value.slice(0, value.length - 3)},${value.slice(value.length - 3)}`;
-  }
-
-  private changeQuantity(delta: number): void {
-    const next: number = this.quantity + delta;
-    if (next > 100) {
-      this.showToast('单件最多购买 100 件');
-      return;
-    }
-    if (next < 1) {
-      this.showToast('购买数量最少为 1 件');
-      return;
-    }
-    this.quantity = next;
   }
 
   private goBack(): void {
@@ -160,6 +151,29 @@ struct Detail {
   }
 
   @Builder
+  private gallery() {
+    Stack({ alignContent: Alignment.BottomEnd }) {
+      Swiper() {
+        Image($rawfile(variantImage(this.product, this.selectedSpec)))
+          .width('100%').height('100%').objectFit(ImageFit.Cover)
+          .accessibilityText(`${this.product.title} ${this.selectedSpec}`)
+        Image($rawfile(detailImage(this.product)))
+          .width('100%').height('100%').objectFit(ImageFit.Cover)
+          .accessibilityText(`${this.product.title} 细节参考`)
+      }
+      .width('100%').height('100%').loop(false).indicator(false)
+      .index(this.photoIndex)
+      .onChange((index: number) => { this.photoIndex = index; })
+
+      Text(this.photoIndex === 0 ? '1 / 2' : '细节参考  2 / 2')
+        .fontSize(12).fontColor(Color.White).backgroundColor('#99000000')
+        .padding({ left: 10, right: 10, top: 5, bottom: 5 }).borderRadius(14)
+        .margin({ right: 12, bottom: 12 })
+    }
+    .width('100%').aspectRatio(1).borderRadius(16).clip(true)
+  }
+
+  @Builder
   private productInfo() {
     Column({ space: 12 }) {
       Text('商品介绍')
@@ -172,6 +186,11 @@ struct Detail {
         Text(this.product.category === this.product.subcategory ? this.product.category :
           `${this.product.category} · ${this.product.subcategory}`)
           .layoutWeight(1).fontSize(14).fontColor(this.theme().ink)
+      }
+      Row({ space: 18 }) {
+        Text('规格').fontSize(13).fontColor(this.theme().muted)
+        Text(specsFor(this.product).join('  /  ')).layoutWeight(1).fontSize(14).lineHeight(21)
+          .fontColor(this.theme().ink)
       }
       Row({ space: 18 }) {
         Text('配送').fontSize(13).fontColor(this.theme().muted)
@@ -198,9 +217,12 @@ struct Detail {
     variantSheet(this.product, this.selectedSpec, this.quantity, (spec: string, quantity: number) => {
       this.selectedSpec = spec;
       this.quantity = quantity;
+      this.photoIndex = 0;
       this.showPicker = false;
-      this.showToast('已加入购物车');
-    })
+      if (!this.chooseOnly) {
+        this.showToast('已加入购物车');
+      }
+    }, this.chooseOnly)
   }
 
   @Builder
@@ -255,6 +277,7 @@ struct Detail {
         height: 420, backgroundColor: this.theme().surface, dragBar: true, showClose: true
       })
       .onClick(() => {
+        this.chooseOnly = false;
         this.showPicker = true;
       })
     }
@@ -305,13 +328,7 @@ struct Detail {
           .alignItems(VerticalAlign.Center)
 
           Column() {
-            Image($rawfile(this.product.image))
-              .width('100%')
-              .aspectRatio(1)
-              .objectFit(ImageFit.Cover)
-              .borderRadius(16)
-              .clip(true)
-              .accessibilityText(this.product.title)
+            this.gallery()
           }
           .width('100%')
           .padding({ left: 20, right: 20 })
@@ -354,11 +371,14 @@ struct Detail {
               .fontFamily(DISPLAY_FONT_FAMILY)
 
             Row({ space: 6 }) {
-              Text(`已选  ${this.selectedSpec}`).fontSize(13).fontColor(this.theme().brandDeep)
+              Text(`已选  ${this.selectedSpec}  × ${this.quantity}`).fontSize(13).fontColor(this.theme().brandDeep)
               SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(12).fontColor([this.theme().brandDeep])
             }
-            .height(42)
-            .onClick(() => { this.showPicker = true; })
+            .height(44)
+            .onClick(() => {
+              this.chooseOnly = true;
+              this.showPicker = true;
+            })
 
             Text(`${this.product.category} · ${this.product.rating} 分 · ${this.product.salesText}`)
               .width('100%')
@@ -383,70 +403,6 @@ struct Detail {
             .borderWidth(1)
             .borderColor(this.theme().line)
             .borderRadius(12)
-          }
-          .width('100%')
-          .padding({ left: 20, right: 20 })
-          .margin({ top: 14 })
-
-          Row() {
-            Row() {
-              Column({ space: 3 }) {
-                Text('购买数量')
-                  .fontSize(13)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(this.theme().ink)
-                Text('单件限购 100 件')
-                  .fontSize(11)
-                  .fontColor(this.theme().muted)
-              }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start)
-
-              Row() {
-                Row() {
-                  Text('−')
-                    .fontSize(17)
-                    .fontColor(this.quantity > 1 ? this.theme().ink : this.theme().disabled)
-                }
-                .width(34)
-                .height(34)
-                .justifyContent(FlexAlign.Center)
-                .onClick(() => {
-                  this.changeQuantity(-1);
-                })
-
-                Text(this.quantity.toString())
-                  .width(30)
-                  .fontSize(13)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(this.theme().ink)
-                  .textAlign(TextAlign.Center)
-
-                Row() {
-                  Text('+')
-                    .fontSize(17)
-                    .fontColor(this.quantity < 100 ? this.theme().ink : this.theme().disabled)
-                }
-                .width(34)
-                .height(34)
-                .justifyContent(FlexAlign.Center)
-                .onClick(() => {
-                  this.changeQuantity(1);
-                })
-              }
-              .height(34)
-              .backgroundColor(this.theme().sunken)
-              .borderWidth(1)
-              .borderColor(this.theme().line)
-              .borderRadius(9)
-            }
-            .width('100%')
-            .height(72)
-            .padding({ left: 14, right: 10 })
-            .backgroundColor(this.theme().surface)
-            .borderWidth(1)
-            .borderColor(this.theme().line)
-            .borderRadius(14)
           }
           .width('100%')
           .padding({ left: 20, right: 20 })

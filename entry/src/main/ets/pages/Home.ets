@@ -1,3 +1,5 @@
+import { listingPrice } from '../common/ProductPresentation';
+import { simulateLoadFailure } from '../common/LoadingSimulation';
 import { router } from '@kit.ArkUI';
 import { openPage } from '../common/OpenPage';
 import { SaleClock } from '../components/MallControls';
@@ -154,7 +156,7 @@ export struct HomePage {
     this.isInitialLoading = true;
     this.initialLoadFailed = false;
     this.loadTimer = setTimeout(() => {
-      if (!retry && Math.random() < 0.2) {
+      if (simulateLoadFailure(retry)) {
         this.isInitialLoading = false;
         this.initialLoadFailed = true;
         return;
@@ -175,7 +177,7 @@ export struct HomePage {
     this.refreshFailed = false;
     this.loadTimer = setTimeout(() => {
       this.isRefreshing = false;
-      if (!retry && Math.random() < 0.2) {
+      if (simulateLoadFailure(retry)) {
         this.refreshFailed = true;
         return;
       }
@@ -193,7 +195,7 @@ export struct HomePage {
     this.isLoadingMore = true;
     this.loadTimer = setTimeout(() => {
       this.isLoadingMore = false;
-      if (!retry && Math.random() < 0.2) {
+      if (simulateLoadFailure(retry)) {
         this.loadMoreFailed = true;
         return;
       }
@@ -227,14 +229,6 @@ export struct HomePage {
     }
     .width('100%')
     .margin({ top: 12 })
-  }
-
-  private formatPrice(price: number): string {
-    const value: string = price.toString();
-    if (value.length <= 3) {
-      return value;
-    }
-    return `${value.slice(0, value.length - 3)},${value.slice(value.length - 3)}`;
   }
 
   @Builder
@@ -447,7 +441,7 @@ export struct HomePage {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
 
-      Text(`¥${this.formatPrice(product.price)}`)
+      Text(`¥${listingPrice(product)}`)
         .fontSize(17)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.theme().brandDeep)

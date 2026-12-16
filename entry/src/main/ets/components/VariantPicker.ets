@@ -1,3 +1,4 @@
+import { variantImage } from '../common/ProductPresentation';
 import { resolveTheme, ThemeColors } from '../common/Theme';
 import { CartManager } from '../viewmodel/CartManager';
 import { EMPTY_PRODUCT, Product } from '../viewmodel/Product';
@@ -8,6 +9,7 @@ import { PrimaryAction } from './MallControls';
 export struct VariantPicker {
   @StorageLink('isDarkMode') dark: boolean = false;
   @Prop product: Product = EMPTY_PRODUCT;
+  @Prop chooseOnly: boolean = false;
   @Prop initialSpec: string = '';
   @Prop initialQuantity: number = 1;
   @State selected: string = '';
@@ -26,7 +28,7 @@ export struct VariantPicker {
   }
 
   private confirm(): void {
-    if (CartManager.addProduct(this.product, this.quantity, this.selected)) {
+    if (this.chooseOnly || CartManager.addProduct(this.product, this.quantity, this.selected)) {
       this.onAdded(this.selected, this.quantity);
     } else {
       this.warning = '该商品各型号合计最多 100 件';
@@ -50,8 +52,8 @@ export struct VariantPicker {
       Scroll() {
         Column() {
           Row({ space: 14 }) {
-            Image($rawfile(this.product.image))
-              .width(86).height(86).objectFit(ImageFit.Cover).borderRadius(12)
+            Image($rawfile(variantImage(this.product, this.selected)))
+              .width(100).height(100).objectFit(ImageFit.Cover).borderRadius(12)
             Column({ space: 5 }) {
               Text(this.product.title).fontSize(15).fontColor(this.theme().ink)
                 .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -62,7 +64,7 @@ export struct VariantPicker {
             .layoutWeight(1).alignItems(HorizontalAlign.Start)
           }
           .width('100%').padding({ right: 32 })
-          Text('选择型号').fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.theme().ink)
+          Text('选择规格').fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.theme().ink)
             .margin({ top: 20, bottom: 12 })
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(specsFor(this.product), (spec: string) => {
@@ -98,7 +100,7 @@ export struct VariantPicker {
         Text(this.warning).fontSize(13).fontColor(this.theme().brandDeep)
       }
       PrimaryAction({
-        label: `确认加入购物车  ·  ¥${priceFor(this.product, this.selected) * this.quantity}`,
+        label: `${this.chooseOnly ? '确认选择' : '确认加入购物车'}  ·  ¥${priceFor(this.product, this.selected) * this.quantity}`,
         onPress: () => this.confirm()
       })
     }
@@ -109,9 +111,10 @@ export struct VariantPicker {
 
 @Builder
 export function variantSheet(product: Product, spec: string, quantity: number,
-  onAdded: (spec: string, quantity: number) => void) {
+  onAdded: (spec: string, quantity: number) => void, chooseOnly: boolean = false) {
   VariantPicker({
     product: product,
+    chooseOnly: chooseOnly,
     initialSpec: spec,
     initialQuantity: quantity,
     onAdded: onAdded

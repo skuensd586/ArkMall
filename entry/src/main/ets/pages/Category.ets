@@ -1,3 +1,4 @@
+import { simulateLoadFailure } from '../common/LoadingSimulation';
 import { GoodsCard } from '../components/GoodsCard';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { DISPLAY_FONT_FAMILY } from '../common/Typography';
@@ -143,7 +144,7 @@ export struct CategoryPage {
     this.isInitialLoading = true;
     this.initialLoadFailed = false;
     this.loadTimer = setTimeout(() => {
-      if (!retry && Math.random() < 0.2) {
+      if (simulateLoadFailure(retry)) {
         this.isInitialLoading = false;
         this.initialLoadFailed = true;
         return;
@@ -164,7 +165,7 @@ export struct CategoryPage {
     this.refreshFailed = false;
     this.loadTimer = setTimeout(() => {
       this.isRefreshing = false;
-      if (!retry && Math.random() < 0.2) {
+      if (simulateLoadFailure(retry)) {
         this.refreshFailed = true;
         return;
       }
@@ -190,7 +191,7 @@ export struct CategoryPage {
     this.loadMoreFailed = false;
     this.loadTimer = setTimeout(() => {
       this.isLoadingMore = false;
-      if (!retry && Math.random() < 0.2) {
+      if (simulateLoadFailure(retry)) {
         this.loadMoreFailed = true;
         return;
       }

@@ -1,3 +1,4 @@
+import { listingPrice } from '../common/ProductPresentation';
 import { openPage } from '../common/OpenPage';
 import { resolveTheme, ThemeColors } from '../common/Theme';
 import { PageTitle, ChoiceBar } from '../components/MallControls';
@@ -76,7 +77,7 @@ struct Ranking {
                 Text(product.salesText).fontSize(12).fontColor(this.theme().muted)
               }
               .layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Text(`¥${product.price}`).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.theme().brandDeep)
+              Text(`¥${listingPrice(product)}`).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.theme().brandDeep)
             }
             .width('100%').padding(12).backgroundColor(this.theme().surface)
             .onClick(() => {

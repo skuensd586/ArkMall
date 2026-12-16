@@ -1,8 +1,8 @@
 import { resolveTheme, ThemeColors } from '../common/Theme';
-import { PageTitle } from '../components/MallControls';
+import { ChoiceBar, PageTitle } from '../components/MallControls';
 import { GoodsCard } from '../components/GoodsCard';
-import { catalogProducts, SortMode } from '../viewmodel/Catalog';
-import { Product } from '../viewmodel/Product';
+import { SortMode } from '../viewmodel/Catalog';
+import { SearchListing, searchListings } from '../viewmodel/SearchListings';
 
 @Entry
 @Component
@@ -12,7 +12,15 @@ struct ProductSearch {
   @StorageLink('cartTotalCount') cartCount: number = 0;
   @State history: string[] = [];
   @State query: string = '';
-  @State results: Product[] = [];
+  @State results: SearchListing[] = [];
+  @State sortMode: SortMode = SortMode.DEFAULT;
+  @State showRange: boolean = false;
+  @State lower: string = '';
+  @State upper: string = '';
+  @State draftLower: string = '';
+  @State draftUpper: string = '';
+  @State rangeError: string = '';
+  private scroller: Scroller = new Scroller();
   @State searched: boolean = false;
   private popular: string[] = ['咖啡', '耳机', '羊毛', '精华', '床品', '腕表'];
 
@@ -32,12 +40,107 @@ struct ProductSearch {
       return;
     }
     this.getUIContext().getFocusController().clearFocus();
-    this.results = catalogProducts('all', this.query, SortMode.DEFAULT);
+    this.sortMode = SortMode.DEFAULT;
+    this.clearRange();
     this.searched = true;
     const recent = this.history.filter((word: string) => word !== this.query);
     recent.unshift(this.query);
     this.history = recent.slice(0, 10);
     this.saved = JSON.stringify(this.history);
+  }
+
+  private updateResults(): void {
+    this.results = searchListings(this.query, this.sortMode, Number(this.lower),
+      this.upper.length > 0 ? Number(this.upper) : Number.MAX_SAFE_INTEGER);
+    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+  }
+
+  private clearRange(): void {
+    this.lower = '';
+    this.upper = '';
+    this.rangeError = '';
+    this.showRange = false;
+    this.updateResults();
+  }
+
+  private applyRange(): void {
+    if (!/^\d*$/.test(this.draftLower) || !/^\d*$/.test(this.draftUpper)) {
+      this.rangeError = '请输入整数金额';
+      return;
+    }
+    if (this.draftUpper.length > 0 && Number(this.draftLower) > Number(this.draftUpper)) {
+      this.rangeError = '最低价不能高于最高价';
+      return;
+    }
+    this.lower = this.draftLower;
+    this.upper = this.draftUpper;
+    this.rangeError = '';
+    this.showRange = false;
+    this.updateResults();
+  }
+
+  private filtered(): boolean {
+    return this.lower.length > 0 || this.upper.length > 0;
+  }
+
+  @Builder
+  private filters() {
+    Row({ space: 8 }) {
+      Column() {
+        ChoiceBar({
+          options: ['综合', '销量', this.sortMode === SortMode.PRICE_DESC ? '价格 ↓' : '价格 ↑'],
+          active: Math.min(this.sortMode, 2),
+          onSelect: (index: number) => {
+            this.sortMode = index === 2 && this.sortMode === SortMode.PRICE_ASC ? SortMode.PRICE_DESC : index;
+            this.updateResults();
+          }
+        })
+      }.layoutWeight(1)
+      Text(this.showRange ? '收起' : (this.filtered() ? '已筛选' : '筛选'))
+        .fontSize(14).textAlign(TextAlign.Center).height(44).width(72).borderRadius(12)
+        .backgroundColor(this.filtered() || this.showRange ? this.theme().brandSoft : this.theme().surface)
+        .fontColor(this.theme().brandDeep)
+        .onClick(() => {
+          this.draftLower = this.lower;
+          this.draftUpper = this.upper;
+          this.rangeError = '';
+          this.showRange = !this.showRange;
+        })
+    }
+    .width('100%').margin({ bottom: 10 })
+    if (this.showRange) {
+      Row({ space: 6 }) {
+        TextInput({ text: this.draftLower, placeholder: '最低价' })
+          .type(InputType.Number).maxLength(7).fontSize(13).height(44).layoutWeight(1)
+          .fontColor(this.theme().ink).placeholderColor(this.theme().muted)
+          .backgroundColor(this.theme().surface).borderRadius(10)
+          .onChange((value: string) => { this.draftLower = value; this.rangeError = ''; })
+          .onSubmit(() => this.applyRange())
+        Text('–').fontColor(this.theme().muted)
+        TextInput({ text: this.draftUpper, placeholder: '最高价' })
+          .type(InputType.Number).maxLength(7).fontSize(13).height(44).layoutWeight(1)
+          .fontColor(this.theme().ink).placeholderColor(this.theme().muted)
+          .backgroundColor(this.theme().surface).borderRadius(10)
+          .onChange((value: string) => { this.draftUpper = value; this.rangeError = ''; })
+          .onSubmit(() => this.applyRange())
+        Text('重置').fontSize(14).width(44).height(44).textAlign(TextAlign.Center)
+          .fontColor(this.theme().textSecondary).onClick(() => this.clearRange())
+        Button('确定').width(60).height(44).fontSize(14).fontColor(this.theme().onBrand)
+          .backgroundColor(this.theme().brandDeep).onClick(() => this.applyRange())
+      }.width('100%').margin({ bottom: 10 })
+      if (this.rangeError.length > 0) {
+        Text(this.rangeError).width('100%').fontColor(this.theme().brandDeep).fontSize(13).margin({ bottom: 8 })
+      }
+    }
+    Row() {
+      Text(`找到 ${this.results.length} 件商品`).fontSize(13).fontColor(this.theme().muted)
+      Blank()
+      if (this.filtered()) {
+        Text(`¥${this.lower || '0'} – ${this.upper ? '¥' + this.upper : '不限'}  ×`)
+          .fontSize(13).fontColor(this.theme().brandDeep).height(38)
+          .accessibilityText('清除价格筛选').onClick(() => this.clearRange())
+      }
+    }.width('100%').margin({ bottom: 10 })
   }
 
   @Builder
@@ -82,18 +185,29 @@ struct ProductSearch {
           .onClick(() => this.search(this.query))
       }
       .width('100%').margin({ bottom: 14 })
+      if (this.searched) {
+        this.filters()
+      }
       Stack({ alignContent: Alignment.BottomEnd }) {
-        Scroll() {
+        Scroll(this.scroller) {
           Column({ space: 12 }) {
             if (this.searched && this.results.length > 0) {
-              Text(`找到 ${this.results.length} 件商品`).fontSize(13).fontColor(this.theme().muted)
               GridRow({ columns: 2, gutter: { x: 12, y: 14 } }) {
-                ForEach(this.results, (product: Product) => {
+                ForEach(this.results, (item: SearchListing) => {
                   GridCol() {
-                    GoodsCard({ product: product, sourceTab: 'search' })
+                    GoodsCard({
+                      product: item.product, sourceTab: 'search', preferredSpec: item.specs[0],
+                      matchedSpecs: item.specs
+                    })
                   }
-                }, (product: Product) => product.id)
+                }, (item: SearchListing) => `${item.product.id}-${item.specs.join('|')}`)
               }
+            } else if (this.searched && this.filtered()) {
+              Text('这个价格区间内没有匹配的商品')
+                .width('100%').margin({ top: 40 }).fontSize(14).fontColor(this.theme().muted)
+                .textAlign(TextAlign.Center)
+              Text('清除价格筛选').width('100%').height(44).fontSize(14).fontColor(this.theme().brandDeep)
+                .textAlign(TextAlign.Center).onClick(() => this.clearRange())
             } else {
               if (this.searched) {
                 Text('没有找到匹配的商品，换个关键词试试')

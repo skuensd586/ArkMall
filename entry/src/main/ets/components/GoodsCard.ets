@@ -1,3 +1,4 @@
+import { listingPrice, variantImage } from '../common/ProductPresentation';
 import { router } from '@kit.ArkUI';
 import { ThemeColors, resolveTheme } from '../common/Theme';
 import { variantSheet } from './VariantPicker';
@@ -8,6 +9,8 @@ import { EMPTY_PRODUCT, Product } from '../viewmodel/Product';
 @Component
 export struct GoodsCard {
   @Prop product: Product = EMPTY_PRODUCT;
+  @Prop preferredSpec: string = '';
+  @Prop matchedSpecs: string[] = [];
   @Prop flashMode: boolean = false;
   @Prop compact: boolean = false;
   @Prop sourceTab: string = 'home';
@@ -18,6 +21,10 @@ export struct GoodsCard {
 
   private theme(): ThemeColors {
     return resolveTheme(this.isDarkMode);
+  }
+
+  private displayPrice(): string {
+    return this.matchedSpecs.length > 0 ? listingPrice(this.product, this.matchedSpecs) : listingPrice(this.product);
   }
 
   private formatPrice(price: number): string {
@@ -33,6 +40,7 @@ export struct GoodsCard {
       url: 'pages/Detail',
       params: {
         productId: this.product.id,
+        spec: this.preferredSpec,
         sourceTab: this.sourceTab
       }
     }, this.sourceTab === 'related' ? router.RouterMode.Standard : router.RouterMode.Single, (error) => {
@@ -44,7 +52,7 @@ export struct GoodsCard {
 
   @Builder
   private picker() {
-    variantSheet(this.product, '', 1, () => {
+    variantSheet(this.product, this.preferredSpec, 1, () => {
       this.showPicker = false;
       this.getUIContext().getPromptAction().showToast({ message: '已加入购物车' });
     })
@@ -64,7 +72,7 @@ export struct GoodsCard {
   build() {
     Column() {
       Stack({ alignContent: Alignment.TopStart }) {
-        Image($rawfile(this.product.image))
+        Image($rawfile(variantImage(this.product, this.preferredSpec)))
           .width('100%')
           .height('100%')
           .objectFit(ImageFit.Cover)
@@ -119,7 +127,7 @@ export struct GoodsCard {
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme().brandDeep)
-            Span(this.formatPrice(this.product.price))
+            Span(this.displayPrice())
               .fontSize(17)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme().brandDeep)
@@ -176,7 +184,7 @@ export struct GoodsCard {
 
         Row() {
           if (this.compact) {
-            Text(`¥${this.formatPrice(this.product.price)}`)
+            Text(`¥${this.displayPrice()}`)
               .layoutWeight(1)
               .maxLines(1)
               .minFontSize(10)
@@ -189,7 +197,7 @@ export struct GoodsCard {
                 .fontSize(12)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().brandDeep)
-              Span(this.formatPrice(this.product.price))
+              Span(this.displayPrice())
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().brandDeep)
