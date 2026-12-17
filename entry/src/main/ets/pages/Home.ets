@@ -163,7 +163,7 @@ export struct HomePage {
       }
       this.loadProducts();
       this.isInitialLoading = false;
-    }, 1000);
+    }, 0);
   }
 
   private refreshHome(): void {
@@ -182,7 +182,7 @@ export struct HomePage {
         return;
       }
       this.loadProducts();
-    }, 1000);
+    }, 0);
   }
 
   private loadMore(): void {
@@ -200,7 +200,7 @@ export struct HomePage {
         return;
       }
       this.featuredCount = Math.min(this.featuredCount + MORE_PAGE_SIZE, FEATURED_PRODUCTS.length);
-    }, 700);
+    }, 0);
   }
 
   private scrollToFeatured(): void {
@@ -856,7 +856,7 @@ export struct HomePage {
             this.loadMore();
           }
         })
-        .onDidScroll((_offset: number, _state: ScrollState) => {
+        .onScrollStop(() => {
           AppStorage.setOrCreate<number>('homeScrollOffset', this.homeScroller.currentOffset().yOffset);
         })
         .onAppear(() => {

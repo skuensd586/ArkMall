@@ -119,10 +119,14 @@ export struct CategoryPage {
     this.showProducts(count);
   }
 
-  private showProducts(count: number): void {
+  private showProducts(count: number, append: boolean = false): void {
     this.loadMoreFailed = false;
     this.loadedCount = Math.min(count, this.filteredCount);
-    this.productDataSource.replaceAll(this.allFilteredProducts.slice(0, this.loadedCount));
+    if (append) {
+      this.productDataSource.append(this.allFilteredProducts.slice(this.productDataSource.totalCount(), this.loadedCount));
+    } else {
+      this.productDataSource.replaceAll(this.allFilteredProducts.slice(0, this.loadedCount));
+    }
     this.hasMoreProducts = this.loadedCount < this.filteredCount;
     AppStorage.setOrCreate<string>('loadedCategoryId', this.selectedCategoryId);
     AppStorage.setOrCreate<string>('loadedCategoryQuery', this.query);
@@ -151,7 +155,7 @@ export struct CategoryPage {
       }
       this.applyFilter();
       this.isInitialLoading = false;
-    }, 1000);
+    }, 0);
   }
 
   private refreshCategory(): void {
@@ -170,7 +174,7 @@ export struct CategoryPage {
         return;
       }
       this.applyFilter();
-    }, 1000);
+    }, 0);
   }
 
   private gridHeight(): number {
@@ -195,8 +199,8 @@ export struct CategoryPage {
         this.loadMoreFailed = true;
         return;
       }
-      this.showProducts(this.loadedCount + 10);
-    }, 700);
+      this.showProducts(this.loadedCount + 10, true);
+    }, 0);
   }
 
   @Builder
@@ -545,7 +549,7 @@ export struct CategoryPage {
               this.loadMoreCategory();
             }
           })
-          .onDidScroll((_offset: number, _state: ScrollState) => {
+          .onScrollStop(() => {
             AppStorage.setOrCreate<number>('categoryScrollOffset', this.categoryScroller.currentOffset().yOffset);
           })
           .onAppear(() => {

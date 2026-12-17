@@ -31,8 +31,21 @@ export class ProductDataSource implements IDataSource {
 
   public replaceAll(products: Product[]): void {
     this.products = products;
+    this.notify({ type: DataOperationType.RELOAD });
+  }
+
+  public append(products: Product[]): void {
+    if (products.length === 0) {
+      return;
+    }
+    const start = this.products.length;
+    this.products.push(...products);
+    this.notify({ type: DataOperationType.ADD, index: start, count: products.length });
+  }
+
+  private notify(operation: DataOperation): void {
     this.listeners.forEach((listener: DataChangeListener) => {
-      listener.onDataReloaded();
+      listener.onDatasetChange([operation]);
     });
   }
 }
